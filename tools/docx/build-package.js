@@ -10,10 +10,8 @@ const { execFileSync } = require('child_process');
 
 const REPO = path.resolve(__dirname, '../..');
 const WORK = path.join(__dirname, '.work');
-const OUT_DIRS = [
-  path.join(REPO, 'docs/client-package'),
-  path.resolve(REPO, '..', 'client-package'), // the folder that goes to CNU
-];
+// Which package to build:  node build-package.js [training|contract]
+const PKG_NAME = process.argv[2] || 'training';
 
 fs.mkdirSync(WORK, { recursive: true });
 
@@ -24,39 +22,76 @@ if (!fs.existsSync(BASE)) {
     ['--print-default-data-file', 'reference.docx'], { maxBuffer: 1 << 24 }));
 }
 
-// source markdown → package filename (no ext), running-head text, options.
-// The Contract of Service is self-contained and incorporates no annexes; the
-// documents that follow it are supporting material delivered alongside.
-const DOCS = [
-  ['docs/client-package/PACKAGE_CONTENTS_v1.4.0.md',
-    '00_Start_Here_Package_Contents', 'Start Here · Package Contents'],
-  ['docs/contract/CONTRACT_OF_SERVICE_v2.0.0.md',
-    '01_Contract_of_Service_v2.0.0', 'Contract of Service · Normalite EDGE',
-    // A formal instrument: no extracted title block, no heading promotion,
-    // no table of contents, and the legal typographic profile.
-    { profile: 'legal', toc: false, shiftHeadings: false, extractTitle: false }],
-  ['docs/contract/PROPOSAL_AND_SOW_v1.2.0.md',
-    '02_Proposal_and_Statement_of_Work_v1.2.0',
-    'Proposal & Statement of Work'],
-  ['docs/contract/DELIVERABLES_REGISTER_v1.1.2.md',
-    '03_Deliverables_Register_v1.1.2', 'Deliverables Register'],
-  ['docs/contract/MAINTENANCE_AND_SUPPORT_TERMS_v1.0.3.md',
-    '04_Maintenance_and_Support_Terms_v1.0.3',
-    'Maintenance & Support Terms'],
-  ['docs/contract/ADMIN_ORIENTATION_PLAN_v1.0.3.md',
-    '05_Administrator_Orientation_Plan_v1.0.3',
-    'Administrator Orientation Plan'],
-  ['PROJECT_SUMMARY_v2.0.3.md',
-    '06_Project_Summary_v2.0.3', 'Project Summary'],
-  ['docs/system/SYSTEM_DOCUMENTATION_v1.0.3.md',
-    '07_System_Documentation_v1.0.3', 'System Documentation'],
-  ['docs/manuals/USER_MANUAL_ADMIN_v1.0.3.md',
-    '08_User_Manual_Administrator_v1.0.3', 'Administrator Manual'],
-  ['docs/manuals/USER_MANUAL_REVIEWER_v1.0.3.md',
-    '09_User_Manual_Reviewer_v1.0.3', 'Reviewer Manual'],
-  ['docs/manuals/USER_MANUAL_REVIEWEE_v1.0.0.md',
-    '10_User_Manual_Student_v1.0.0', 'Student Guide'],
-];
+// A formal instrument: no extracted title block, no heading promotion, no
+// table of contents, and the legal typographic profile.
+const LEGAL = { profile: 'legal', toc: false, shiftHeadings: false, extractTitle: false };
+// Short documents and fill-in forms: a table of contents is noise.
+const FORM = { toc: false };
+
+// Each entry: source markdown → package filename (no ext), running-head text,
+// options. `training` is the live package; `contract` is the superseded
+// Contract of Service set, retained so it can still be rebuilt if needed.
+const PACKAGES = {
+  training: {
+    outDirs: [
+      path.join(REPO, 'docs/training-package'),
+      path.resolve(REPO, '..', 'training-package'), // the folder that goes to CNU
+    ],
+    // One document for everything: the program, its annexed instrument, and the
+    // forms used to record and close the activity. `formal` renders it entirely
+    // in black with a running header and a table of contents.
+    docs: [
+      ['docs/training/TRAINING_DESIGN_v2.0.0.md',
+        'Normalite_EDGE_Training_Design',
+        'Training Design · Normalite EDGE · Cebu Normal University',
+        { profile: 'formal' }],
+    ],
+  },
+
+  // Superseded: CNU declined the Contract of Service route in favour of a
+  // resource-person training engagement. Kept only so the set can be rebuilt.
+  contract: {
+    outDirs: [
+      path.join(REPO, 'docs/client-package'),
+      path.resolve(REPO, '..', 'client-package'),
+    ],
+    docs: [
+      ['docs/client-package/PACKAGE_CONTENTS_v1.4.0.md',
+        '00_Start_Here_Package_Contents', 'Start Here · Package Contents'],
+      ['docs/contract/CONTRACT_OF_SERVICE_v2.0.0.md',
+        '01_Contract_of_Service_v2.0.0', 'Contract of Service · Normalite EDGE', LEGAL],
+      ['docs/contract/PROPOSAL_AND_SOW_v1.2.0.md',
+        '02_Proposal_and_Statement_of_Work_v1.2.0',
+        'Proposal & Statement of Work'],
+      ['docs/contract/DELIVERABLES_REGISTER_v1.1.2.md',
+        '03_Deliverables_Register_v1.1.2', 'Deliverables Register'],
+      ['docs/contract/MAINTENANCE_AND_SUPPORT_TERMS_v1.0.3.md',
+        '04_Maintenance_and_Support_Terms_v1.0.3',
+        'Maintenance & Support Terms'],
+      ['docs/contract/ADMIN_ORIENTATION_PLAN_v1.0.3.md',
+        '05_Administrator_Orientation_Plan_v1.0.3',
+        'Administrator Orientation Plan'],
+      ['PROJECT_SUMMARY_v2.0.3.md',
+        '06_Project_Summary_v2.0.3', 'Project Summary'],
+      ['docs/system/SYSTEM_DOCUMENTATION_v1.0.3.md',
+        '07_System_Documentation_v1.0.3', 'System Documentation'],
+      ['docs/manuals/USER_MANUAL_ADMIN_v1.0.3.md',
+        '08_User_Manual_Administrator_v1.0.3', 'Administrator Manual'],
+      ['docs/manuals/USER_MANUAL_REVIEWER_v1.0.3.md',
+        '09_User_Manual_Reviewer_v1.0.3', 'Reviewer Manual'],
+      ['docs/manuals/USER_MANUAL_REVIEWEE_v1.0.0.md',
+        '10_User_Manual_Student_v1.0.0', 'Student Guide'],
+    ],
+  },
+};
+
+if (!PACKAGES[PKG_NAME]) {
+  console.error(`Unknown package "${PKG_NAME}". Choose one of: ${Object.keys(PACKAGES).join(', ')}`);
+  process.exit(1);
+}
+const OUT_DIRS = PACKAGES[PKG_NAME].outDirs;
+const DOCS = PACKAGES[PKG_NAME].docs;
+console.log(`\nBuilding "${PKG_NAME}" package — ${DOCS.length} documents\n`);
 
 // basename.md → package .docx, so cross-document links keep working,
 // plus a human-readable name to use when the link text is just a filename.
@@ -161,6 +196,10 @@ for (const [src, outName, headerText, opts = {}] of DOCS) {
     '--from', 'markdown+pipe_tables+backtick_code_blocks+fenced_divs+smart',
     '--reference-doc', ref,
     '--standalone',
+    // Pandoc otherwise injects a colour syntax-highlighting palette into
+    // styles.xml. Nothing here is highlighted code, and the document is
+    // required to be black throughout.
+    '--no-highlight',
   ];
   // The document's own H1 became the title, so promote everything one level:
   // "## 1. Parties" should render as Heading 1, not Heading 2.

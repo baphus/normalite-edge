@@ -11,10 +11,16 @@ const [, , SRC, OUT, HEADER_TEXT, PROFILE = 'business'] = process.argv;
 const LEGAL = PROFILE === 'legal';
 
 // ── Design tokens ───────────────────────────────────────
-const NAVY = LEGAL ? '000000' : '1F3864';   // headings, rules
-const BLUE = LEGAL ? '000000' : '2F5496';   // subheadings, links
-const SLATE = LEGAL ? '3A3A3A' : '44546A';  // secondary text
-const INK = LEGAL ? '000000' : '1A1A1A';    // body
+// `formal` keeps the business layout — running header, rules under headings,
+// a table of contents — but renders it entirely in black, which is what a
+// document going to a government institution should look like.
+const FORMAL = PROFILE === 'formal';
+const MONO_INK = LEGAL || FORMAL;
+
+const NAVY = MONO_INK ? '000000' : '1F3864';   // headings, rules
+const BLUE = MONO_INK ? '000000' : '2F5496';   // subheadings, links
+const SLATE = MONO_INK ? '000000' : '44546A';  // secondary text
+const INK = MONO_INK ? '000000' : '1A1A1A';    // body
 const BORDER = 'C7CDD6';    // table outer
 const BORDER_IN = 'DCE0E6'; // table inner
 const HEAD_FILL = 'EAEEF3'; // table header row
@@ -56,7 +62,7 @@ const OVERRIDES = {
     '<w:link w:val="BodyTextChar" /><w:qFormat />' +
     `<w:pPr><w:spacing w:before="0" w:after="${LEGAL ? 160 : 140}" ` +
     'w:line="276" w:lineRule="auto" />' +
-    (LEGAL ? '<w:jc w:val="both" />' : '') + '</w:pPr>'),
+    (LEGAL || FORMAL ? '<w:jc w:val="both" />' : '') + '</w:pPr>'),
 
   FirstParagraph: st('w:type="paragraph" w:customStyle="1" w:styleId="FirstParagraph"',
     '<w:name w:val="First Paragraph" /><w:basedOn w:val="BodyText" />' +
@@ -105,8 +111,8 @@ const OVERRIDES = {
   Heading2: LEGAL
     ? heading('Heading2', 'heading 2', 1, SERIF, 24, NAVY, 320, 140)
     : heading('Heading2', 'heading 2', 1, SERIF, 25, BLUE, 300, 120),
-  Heading3: heading('Heading3', 'heading 3', 2, LEGAL ? SERIF : SANS, 22, NAVY, 240, 100),
-  Heading4: heading('Heading4', 'heading 4', 3, LEGAL ? SERIF : SANS, 21, SLATE, 200, 80),
+  Heading3: heading('Heading3', 'heading 3', 2, MONO_INK ? SERIF : SANS, 22, NAVY, 240, 100),
+  Heading4: heading('Heading4', 'heading 4', 3, MONO_INK ? SERIF : SANS, 21, SLATE, 200, 80),
 
   // Blockquotes — used for the callout notes.
   BlockText: st('w:type="paragraph" w:styleId="BlockText"',
@@ -114,8 +120,8 @@ const OVERRIDES = {
     '<w:pPr><w:spacing w:before="160" w:after="160" w:line="276" w:lineRule="auto" />' +
     '<w:ind w:left="284" w:right="142" />' +
     `<w:pBdr><w:left w:val="single" w:sz="18" w:space="10" w:color="${BLUE}" /></w:pBdr>` +
-    `<w:shd w:val="clear" w:color="auto" w:fill="F7F9FC" /></w:pPr>` +
-    `<w:rPr><w:color w:val="2B3A4A" /></w:rPr>`),
+    `<w:shd w:val="clear" w:color="auto" w:fill="${MONO_INK ? 'F5F5F5' : 'F7F9FC'}" /></w:pPr>` +
+    `<w:rPr><w:color w:val="${MONO_INK ? '000000' : '2B3A4A'}" /></w:rPr>`),
 
   VerbatimChar: st('w:type="character" w:customStyle="1" w:styleId="VerbatimChar"',
     '<w:name w:val="Verbatim Char" /><w:basedOn w:val="DefaultParagraphFont" />' +
