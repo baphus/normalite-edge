@@ -16,6 +16,10 @@ const { apiMock } = vi.hoisted(() => ({
 
 vi.mock('@/lib/axios', () => ({ default: apiMock }));
 
+vi.mock('@/contexts/AuthContext', () => ({
+    useAuth: () => ({ user: { id: 'user-1' } }),
+}));
+
 const attemptPayload = {
     id: 'attempt-1',
     status: 'IN_PROGRESS',

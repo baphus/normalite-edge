@@ -14,6 +14,7 @@ import ConfettiCelebration from '@/components/ConfettiCelebration';
 import { saveDeckProgress, type DeckProgress } from '@/lib/offline-store';
 import { queueProgress } from '@/lib/offline-sync';
 import { useDeckCache } from '@/hooks/useDeckCache';
+import { useAuth } from '@/contexts/AuthContext';
 import { useStreakContext } from '@/contexts/StreakContext';
 import api from '@/lib/axios';
 import FlashcardMode from './study/FlashcardMode';
@@ -66,7 +67,8 @@ const StudySessionPage: React.FC = () => {
     const mode = searchParams.get('mode') || 'study';
     const shuffleParam = searchParams.get('shuffle');
     const navigate = useNavigate();
-    const { isOffline } = useDeckCache(id);
+    const { user } = useAuth();
+    const { isOffline } = useDeckCache(id, user?.id);
     const { refetchStreak } = useStreakContext();
     const [showConfetti, setShowConfetti] = useState(false);
 
@@ -234,7 +236,8 @@ const StudySessionPage: React.FC = () => {
 
     // Persist deck progress locally and queue it for sync when offline.
     const persistProgress = useCallback(async (cardsViewed: number) => {
-        if (!id || items.length === 0) return;
+        const userId = user?.id;
+        if (!id || !userId || items.length === 0) return;
         const progress: DeckProgress = {
             deckId: id,
             cardsViewed,
@@ -242,18 +245,18 @@ const StudySessionPage: React.FC = () => {
             lastAccessed: Date.now(),
         };
         try {
-            await saveDeckProgress(progress);
+            await saveDeckProgress(userId, progress);
         } catch {
             return;
         }
         if (isOffline) {
             try {
-                await queueProgress({ ...progress, totalItems: items.length });
+                await queueProgress(userId, { ...progress, totalItems: items.length });
             } catch {
                 // Local read-model is already stored; sync catches up when back online.
             }
         }
-    }, [id, items.length, isOffline]);
+    }, [id, user, items.length, isOffline]);
 
     // Record progress whenever a new card becomes active. Review rounds are
     // skipped: the full-deck progress was already recorded on the primary run.

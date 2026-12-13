@@ -28,7 +28,7 @@ beforeEach(async () => {
 
 describe('offline-sync', () => {
     it('parks queued progress in the sync-queue store', async () => {
-        await queueProgress({
+        await queueProgress('user-a', {
             deckId: 'deck-1',
             cardsViewed: 3,
             completion: 60,
@@ -52,14 +52,14 @@ describe('offline-sync', () => {
         vi.mocked(api.post).mockResolvedValue({ data: { data: { id: 'session-1' } } });
         vi.mocked(api.patch).mockResolvedValue({ data: { data: {} } });
 
-        await queueProgress({
+        await queueProgress('user-a', {
             deckId: 'deck-1',
             cardsViewed: 3,
             completion: 60,
             lastAccessed: 1700000000000,
             totalItems: 10,
         });
-        await processQueue();
+        await processQueue('user-a');
 
         expect(api.post).toHaveBeenCalledWith('/decks/deck-1/sessions/start', { mode: 'QUIZ' });
         expect(api.patch).toHaveBeenCalledWith('/decks/sessions/session-1/save', {
@@ -77,14 +77,14 @@ describe('offline-sync', () => {
     it('keeps the record queued when the flush fails', async () => {
         vi.mocked(api.post).mockRejectedValue(new Error('still offline'));
 
-        await queueProgress({
+        await queueProgress('user-a', {
             deckId: 'deck-1',
             cardsViewed: 3,
             completion: 60,
             lastAccessed: 1700000000000,
             totalItems: 10,
         });
-        await processQueue();
+        await processQueue('user-a');
 
         const db = await openOfflineDB();
         const queued = await db.getAll('sync-queue');

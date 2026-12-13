@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { CollectionEmpty } from '@/components/manage/CollectionState';
 import { useDeckCache } from '@/hooks/useDeckCache';
+import { useAuth } from '@/contexts/AuthContext';
 import type { DeckCache } from '@/lib/offline-store';
 
 interface DeckQuestion {
@@ -73,6 +74,7 @@ const BackToStudyHub: React.FC = () => (
 const RevieweeMaterialViewPage: React.FC = () => {
     const navigate = useNavigate();
     const { id } = useParams<{ id: string }>();
+    const { user } = useAuth();
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -81,7 +83,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
     const [studyModalOpen, setStudyModalOpen] = useState(false);
     const [shuffle, setShuffle] = useState(false);
 
-    const { cachedDeck, cacheDeck, isOffline } = useDeckCache(id);
+    const { cachedDeck, cacheDeck, isOffline } = useDeckCache(id, user?.id);
 
     // The fetch effect must not re-run when the cache or connectivity state
     // settles — those are only consulted in the catch branch — so read them

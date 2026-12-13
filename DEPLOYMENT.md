@@ -84,36 +84,20 @@ In Render → Your Service → **Environment** tab, add:
 
 ```
 NODE_ENV=production
-PORT=3000
-DATABASE_URL=[YOUR_SUPABASE_CONNECTION_STRING]
-DIRECT_URL=[YOUR_SUPABASE_DIRECT_CONNECTION_STRING]
-PRISMA_CONNECTION_LIMIT=1
-PRISMA_POOL_TIMEOUT=30
-JWT_ACCESS_SECRET=[GENERATE_WITH: openssl rand -hex 32]
-JWT_REFRESH_SECRET=[GENERATE_WITH: openssl rand -hex 32]
-JWT_ACCESS_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-GOOGLE_CLIENT_ID=[YOUR_GOOGLE_CLIENT_ID]
-GOOGLE_CLIENT_SECRET=[YOUR_GOOGLE_CLIENT_SECRET]
+DATABASE_URL=[SUPABASE_POOLED_CONNECTION_STRING]
+DIRECT_URL=[SUPABASE_DIRECT_CONNECTION_STRING]
+SUPABASE_URL=https://[PROJECT-REF].supabase.co
+SUPABASE_SERVICE_ROLE_KEY=[SERVICE_ROLE_KEY]
 CLIENT_URL=https://[YOUR-VERCEL-DOMAIN].vercel.app
 CLOUDINARY_CLOUD_NAME=[YOUR_CLOUDINARY_NAME]
 CLOUDINARY_API_KEY=[YOUR_CLOUDINARY_API_KEY]
 CLOUDINARY_API_SECRET=[YOUR_CLOUDINARY_API_SECRET]
 ```
 
-**Generate JWT Secrets** (Linux/macOS/Windows Git Bash):
-```bash
-# Access token secret
-openssl rand -hex 32
-
-# Refresh token secret  
-openssl rand -hex 32
-```
-
-Or use Node.js:
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
+`server/.env.example` is the source of truth. `DATABASE_URL`,
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are required in production; the
+server refuses to start without them. Auth is handled by Supabase — there are
+no JWT secrets or Google client secrets for this service.
 
 ### 2.4 Deploy
 
@@ -124,7 +108,7 @@ Click **"Create Web Service"** and wait for deployment (~5-10 minutes).
 ### 2.5 Test Backend
 
 ```bash
-curl https://normalite-edge-api.onrender.com/api/v1/health
+curl https://normalite-edge-api.onrender.com/api/health
 ```
 
 ---
@@ -149,6 +133,8 @@ In Vercel → Project Settings → **Environment Variables**, add:
 
 ```
 VITE_API_URL=https://normalite-edge-api.onrender.com/api/v1
+VITE_SUPABASE_URL=https://[PROJECT-REF].supabase.co
+VITE_SUPABASE_ANON_KEY=[ANON_KEY]
 ```
 
 **Important**: 
@@ -214,7 +200,7 @@ After Render deployment completes:
 
 **Solutions**:
 - Verify `VITE_API_URL` in Vercel environment variables
-- Confirm Render backend is running: `curl https://normalite-edge-api.onrender.com/api/v1/health`
+- Confirm Render backend is running: `curl https://normalite-edge-api.onrender.com/api/health`
 - Check browser Network tab for actual requests
 - Restart Vercel deployment after updating env vars
 
@@ -262,13 +248,11 @@ After Render deployment completes:
 | Variable | Example | Required | Notes |
 |----------|---------|----------|-------|
 | `NODE_ENV` | `production` | Yes | Must be `production` in Render |
-| `DATABASE_URL` | `postgresql://...` | Yes | From Supabase |
-| `DIRECT_URL` | `postgresql://...` | Yes | Direct DB host (not pooler) |
-| `JWT_ACCESS_SECRET` | 64-char hex | Yes | Generate with openssl rand -hex 32 |
-| `JWT_REFRESH_SECRET` | 64-char hex | Yes | Generate with openssl rand -hex 32 |
+| `DATABASE_URL` | `postgresql://...` | Yes | Supabase pooled connection string |
+| `DIRECT_URL` | `postgresql://...` | Yes | Direct DB host (not pooler), for migrations |
+| `SUPABASE_URL` | `https://ref.supabase.co` | Yes | Auth JWKS endpoint lives here |
+| `SUPABASE_SERVICE_ROLE_KEY` | `sb_secret_...` | Yes | Server-only; bypasses RLS |
 | `CLIENT_URL` | `https://app.vercel.app` | Yes | Your Vercel domain |
-| `GOOGLE_CLIENT_ID` | OAuth ID | No | For Google login |
-| `GOOGLE_CLIENT_SECRET` | OAuth secret | No | For Google login |
 | `CLOUDINARY_*` | Cloud config | No | For image uploads |
 
 ### Frontend (Vercel)
@@ -276,6 +260,8 @@ After Render deployment completes:
 | Variable | Example | Required |
 |----------|---------|----------|
 | `VITE_API_URL` | `https://...onrender.com/api/v1` | Yes |
+| `VITE_SUPABASE_URL` | `https://ref.supabase.co` | Yes |
+| `VITE_SUPABASE_ANON_KEY` | `sb_publishable_...` | Yes |
 
 ---
 

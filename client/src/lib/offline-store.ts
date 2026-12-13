@@ -3,7 +3,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 /**
  * Offline study-material store (ticket #57).
  *
- * `normalite-offline` v1 owns four object stores:
+ * `normalite-offline` v2 owns four object stores:
  * - `decks`          — the last successful fetch of a study deck, questions included.
  * - `deck-progress`  — the local read-model of a reviewee's progress through a deck.
  * - `sync-queue`     — deck-progress records waiting to be pushed to the server
@@ -11,6 +11,11 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
  *                      share one DB schema / upgrade callback).
  * - `dashboard-stats`— the last successful fetch of GET /dashboard/stats, keyed per
  *                      user, so a revisit can render instantly (stale-while-revalidate).
+ *
+ * Everything user-owned is namespaced by account id. A shared browser must never
+ * serve one account's deck (answers and rationales included) to the next; v1
+ * keyed by deck alone, so the upgrade drops those stores outright rather than
+ * migrating records whose owner is unknowable.
  *
  * Exam content is NEVER written here. Exams carry time pressure and a live
  * attempt lifecycle; caching them offline would let a reviewee sit on a timed
@@ -59,6 +64,10 @@ export interface DeckCache {
     cachedAt: number;
 }
 
+export interface StoredDeck extends DeckCache {
+    cacheKey: string;
+}
+
 export interface DeckProgress {
     deckId: string;
     cardsViewed: number;
@@ -68,8 +77,18 @@ export interface DeckProgress {
     totalItems?: number;
 }
 
+export interface StoredDeckProgress extends DeckProgress {
+    userId: string;
+    progressKey: string;
+}
+
 export interface QueuedProgress extends DeckProgress {
+    userId: string;
     queuedAt: number;
+}
+
+export interface StoredQueuedProgress extends QueuedProgress {
+    queueKey: string;
 }
 
 /** Cached GET /dashboard/stats payload, keyed per user id. */
@@ -80,26 +99,35 @@ export interface DashboardStatsCache {
 }
 
 interface OfflineStoreSchema extends DBSchema {
-    decks: { key: string; value: DeckCache };
-    'deck-progress': { key: string; value: DeckProgress };
-    'sync-queue': { key: string; value: QueuedProgress };
+    decks: { key: string; value: StoredDeck };
+    'deck-progress': { key: string; value: StoredDeckProgress };
+    'sync-queue': { key: string; value: StoredQueuedProgress };
     'dashboard-stats': { key: string; value: DashboardStatsCache };
 }
 
 const DB_NAME = 'normalite-offline';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+
+const scopedKey = (userId: string, id: string) => `${userId}:${id}`;
 
 export function openOfflineDB(): Promise<IDBPDatabase<OfflineStoreSchema>> {
     return openDB<OfflineStoreSchema>(DB_NAME, DB_VERSION, {
-        upgrade(db) {
+        upgrade(db, oldVersion) {
+            // v1 records carry no owner. Recreate rather than guess.
+            if (oldVersion > 0 && oldVersion < 2) {
+                for (const name of ['decks', 'deck-progress', 'sync-queue', 'dashboard-stats'] as const) {
+                    if (db.objectStoreNames.contains(name)) db.deleteObjectStore(name);
+                }
+            }
+
             if (!db.objectStoreNames.contains('decks')) {
-                db.createObjectStore('decks', { keyPath: 'id' });
+                db.createObjectStore('decks', { keyPath: 'cacheKey' });
             }
             if (!db.objectStoreNames.contains('deck-progress')) {
-                db.createObjectStore('deck-progress', { keyPath: 'deckId' });
+                db.createObjectStore('deck-progress', { keyPath: 'progressKey' });
             }
             if (!db.objectStoreNames.contains('sync-queue')) {
-                db.createObjectStore('sync-queue', { keyPath: 'deckId' });
+                db.createObjectStore('sync-queue', { keyPath: 'queueKey' });
             }
             if (!db.objectStoreNames.contains('dashboard-stats')) {
                 db.createObjectStore('dashboard-stats', { keyPath: 'userId' });
@@ -120,30 +148,36 @@ async function withDB<T>(fn: (db: IDBPDatabase<OfflineStoreSchema>) => Promise<T
 
 /* ── Deck cache ── */
 
-export async function cacheDeck(deck: DeckCache): Promise<void> {
-    await withDB((db) => db.put('decks', deck));
+export async function cacheDeck(userId: string, deck: DeckCache): Promise<void> {
+    await withDB((db) => db.put('decks', { ...deck, cacheKey: scopedKey(userId, deck.id) }));
 }
 
-export async function getCachedDeck(id: string): Promise<DeckCache | undefined> {
-    return withDB((db) => db.get('decks', id));
+export async function getCachedDeck(userId: string, id: string): Promise<StoredDeck | undefined> {
+    return withDB((db) => db.get('decks', scopedKey(userId, id)));
 }
 
-export async function deleteCachedDeck(id: string): Promise<void> {
-    await withDB((db) => db.delete('decks', id));
+export async function deleteCachedDeck(userId: string, id: string): Promise<void> {
+    await withDB((db) => db.delete('decks', scopedKey(userId, id)));
 }
 
-export async function getAllCachedDecks(): Promise<DeckCache[]> {
-    return withDB((db) => db.getAll('decks'));
+/** Every cached deck, optionally narrowed to one account. */
+export async function getAllCachedDecks(userId?: string): Promise<StoredDeck[]> {
+    const all = await withDB((db) => db.getAll('decks'));
+    return userId ? all.filter((deck) => deck.cacheKey.startsWith(`${userId}:`)) : all;
 }
 
 /* ── Deck progress (local read model) ── */
 
-export async function saveDeckProgress(progress: DeckProgress): Promise<void> {
-    await withDB((db) => db.put('deck-progress', progress));
+export async function saveDeckProgress(userId: string, progress: DeckProgress): Promise<void> {
+    await withDB((db) => db.put('deck-progress', {
+        ...progress,
+        userId,
+        progressKey: scopedKey(userId, progress.deckId),
+    }));
 }
 
-export async function getDeckProgress(deckId: string): Promise<DeckProgress | undefined> {
-    return withDB((db) => db.get('deck-progress', deckId));
+export async function getDeckProgress(userId: string, deckId: string): Promise<StoredDeckProgress | undefined> {
+    return withDB((db) => db.get('deck-progress', scopedKey(userId, deckId)));
 }
 
 /* ── Dashboard stats cache ── */
@@ -168,4 +202,19 @@ export async function getCachedDashboardStats(
     userId: string,
 ): Promise<DashboardStatsCache | undefined> {
     return withDB((db) => db.get('dashboard-stats', userId));
+}
+
+/**
+ * Drop everything this account left on the device. Called on sign-out so a
+ * shared browser cannot keep serving the previous user's material offline.
+ */
+export async function clearOfflineDataForUser(userId: string): Promise<void> {
+    await withDB(async (db) => {
+        const prefix = `${userId}:`;
+        const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+        await db.delete('decks', range);
+        await db.delete('deck-progress', range);
+        await db.delete('sync-queue', range);
+        await db.delete('dashboard-stats', userId);
+    });
 }

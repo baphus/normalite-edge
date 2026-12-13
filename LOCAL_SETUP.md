@@ -4,7 +4,7 @@ This guide helps you set up the Normalite EDGE project locally for development.
 
 ## Prerequisites
 
-- **Node.js**: v18+ (check with `node --version`)
+- **Node.js**: v20.19+ or v22.12+ (check with `node --version`)
 - **npm**: v9+ (check with `npm --version`)
 - **PostgreSQL**: v12+ (local or use Supabase/Docker)
 - **Git**: For version control
@@ -68,8 +68,9 @@ cp server/.env.example server/.env
 NODE_ENV=development
 PORT=5000
 DATABASE_URL=postgresql://postgres:password@localhost:5432/normalite_db
-JWT_ACCESS_SECRET=dev-access-secret-key-here
-JWT_REFRESH_SECRET=dev-refresh-secret-key-here
+DIRECT_URL=postgresql://postgres:password@localhost:5432/normalite_db
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 CLIENT_URL=http://localhost:5173
 ```
 
@@ -81,6 +82,8 @@ cp client/.env.example client/.env.local
 
 # Edit client/.env.local and set:
 VITE_API_URL=http://localhost:5000/api/v1
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
 
 ---
@@ -123,7 +126,7 @@ VITE v... ready in ... ms
 ### Backend Health Check
 
 ```bash
-curl http://localhost:5000/api/v1/health
+curl http://localhost:5000/api/health
 ```
 
 Should return:

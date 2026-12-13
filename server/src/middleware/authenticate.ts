@@ -4,6 +4,7 @@ import { catchAsync } from '../utils/catchAsync';
 import { ApiError } from '../utils/ApiError';
 import { isInternalEmail } from '../config/env';
 import prisma from '../config/db';
+import { authenticatedUserLimiter } from './authenticatedRateLimit';
 
 export interface AppUser {
     userId: string;
@@ -94,7 +95,7 @@ export const requireRegistrationSession = catchAsync(
                 email: user.email,
             };
 
-            return next();
+            return authenticatedUserLimiter(req, _res, next);
         }
 
         if (!isInternalEmail(identity.email) || !isGoogleIdentity(identity)) {
@@ -149,6 +150,6 @@ export const authenticate = catchAsync(
             email: user.email,
         };
 
-        next();
+        authenticatedUserLimiter(req, _res, next);
     }
 );

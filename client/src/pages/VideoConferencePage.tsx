@@ -29,6 +29,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { isAxiosError } from 'axios';
 import api from '@/lib/axios';
+import { safeExternalUrl } from '@/lib/safeUrl';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 
@@ -441,8 +442,8 @@ const SessionCard: React.FC<SessionCardProps> = ({ session, dimmed, canManage, c
                 </div>
             )}
             {!dimmed && (
-                session.meetingLink ? (
-                    <a href={session.meetingLink} target="_blank" rel="noreferrer">
+                safeExternalUrl(session.meetingLink) ? (
+                    <a href={safeExternalUrl(session.meetingLink)!} target="_blank" rel="noreferrer">
                         <Button
                             size="sm"
                             className="h-8 rounded-md bg-primary hover:bg-primary/90 text-white font-semibold text-xs gap-1.5 px-3"
@@ -1161,31 +1162,31 @@ const VideoConferencePage: React.FC = () => {
                                 )}
 
                                 {/* Meeting Link */}
-                                {viewingSession?.meetingLink && (
+                                {safeExternalUrl(viewingSession?.meetingLink) && (
                                     <div className="flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2">
                                         <LinkIcon size={11} className="text-gray-400 shrink-0" />
                                         <a
-                                            href={viewingSession.meetingLink}
+                                            href={safeExternalUrl(viewingSession?.meetingLink)!}
                                             target="_blank"
                                             rel="noreferrer"
                                             className="text-[11px] font-semibold text-primary hover:underline truncate"
                                         >
-                                            {viewingSession.meetingLink}
+                                            {viewingSession?.meetingLink}
                                         </a>
                                     </div>
                                 )}
 
                                 {/* Recording Link */}
-                                {viewingSession?.recordingLink && (
+                                {safeExternalUrl(viewingSession?.recordingLink) && (
                                     <div className="flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2">
                                         <LinkIcon size={11} className="text-gray-400 shrink-0" />
                                         <a
-                                            href={viewingSession.recordingLink}
+                                            href={safeExternalUrl(viewingSession?.recordingLink)!}
                                             target="_blank"
                                             rel="noreferrer"
                                             className="text-[11px] font-semibold text-primary hover:underline truncate"
                                         >
-                                            {viewingSession.recordingLink}
+                                            {viewingSession?.recordingLink}
                                         </a>
                                     </div>
                                 )}
@@ -1201,15 +1202,15 @@ const VideoConferencePage: React.FC = () => {
                         >
                             Close
                         </Button>
-                        {viewingSession?.meetingLink && (
-                            <a href={viewingSession.meetingLink} target="_blank" rel="noreferrer">
+                        {safeExternalUrl(viewingSession?.meetingLink) && (
+                            <a href={safeExternalUrl(viewingSession?.meetingLink)!} target="_blank" rel="noreferrer">
                                 <Button size="sm" className="h-8 rounded-md bg-primary hover:bg-primary/90 text-white font-semibold text-xs gap-1.5 px-3">
                                     Join <ExternalLink size={12} />
                                 </Button>
                             </a>
                         )}
-                        {viewingSession?.recordingLink && (
-                            <a href={viewingSession.recordingLink} target="_blank" rel="noreferrer">
+                        {safeExternalUrl(viewingSession?.recordingLink) && (
+                            <a href={safeExternalUrl(viewingSession?.recordingLink)!} target="_blank" rel="noreferrer">
                                 <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-semibold gap-1.5 px-3">
                                     Recording <ExternalLink size={12} />
                                 </Button>

@@ -4,7 +4,7 @@ import { ApiError } from '../utils/ApiError';
 import { cloudinaryService } from './cloudinary.service';
 import { notificationService } from './notification.service';
 import { streakService } from './streak.service';
-import { buildDeckListWhere } from './revieweeVisibility';
+import { buildDeckListWhere, buildTrackVisibilityFilter } from './revieweeVisibility';
 
 export class DeckService {
     private normalizeDeck(deck: any) {
@@ -105,9 +105,21 @@ export class DeckService {
         };
     }
 
-    async getDeck(id: string, includeQuestions = true) {
-        const deck = await prisma.studyDeck.findUnique({
-            where: { id },
+    async getDeck(id: string, includeQuestions = true, requester?: { userId: string; role: Role }) {
+        // A known deck id is not authorization. Reviewees get the same rule the
+        // list endpoint applies: published, and in their track (or untracked).
+        const where: Prisma.StudyDeckWhereInput = { id };
+        if (requester?.role === 'REVIEWEE') {
+            const reviewee = await prisma.user.findUnique({
+                where: { id: requester.userId },
+                select: { trackId: true },
+            });
+            where.visibility = 'PUBLISHED';
+            where.AND = [buildTrackVisibilityFilter(reviewee?.trackId)];
+        }
+
+        const deck = await prisma.studyDeck.findFirst({
+            where,
             include: {
                 creator: { select: { id: true, firstName: true, lastName: true, profilePicture: true } },
                 category: true,
@@ -463,6 +475,46 @@ export class DeckService {
         return this.normalizeSession(session);
     }
 
+    /**
+     * Index a deck's questions by id so a session payload can only touch its
+     * own deck, and correctness is derived here instead of trusted from the
+     * client. Without this, any known question id from another deck could be
+     * attached to a session and later returned with its answer.
+     */
+    private async loadDeckQuestionIndex(deckId: string) {
+        const rows = await prisma.studyDeckQuestion.findMany({
+            where: { deckId },
+            select: { id: true, correctChoice: true },
+        });
+        return new Map(rows.map((row) => [row.id, row]));
+    }
+
+    private buildSessionItemData(
+        item: {
+            questionId: string;
+            wasViewed?: boolean;
+            selectedChoice?: 'A' | 'B' | 'C' | 'D' | null;
+        },
+        questions: Map<string, { id: string; correctChoice: string | null }>,
+    ) {
+        const question = questions.get(item.questionId);
+        if (!question) {
+            throw ApiError.badRequest('Session items must belong to this deck');
+        }
+
+        const selectedChoice = item.selectedChoice ?? null;
+        const isCorrect = selectedChoice && question.correctChoice
+            ? selectedChoice === question.correctChoice
+            : null;
+
+        return {
+            wasViewed: item.wasViewed ?? true,
+            selectedChoice,
+            isCorrect,
+            interactedAt: new Date(),
+        };
+    }
+
     async saveDeckSession(
         sessionId: string,
         userId: string,
@@ -483,9 +535,12 @@ export class DeckService {
         if (session.userId !== userId) throw ApiError.forbidden('Not your deck session');
         if (session.status !== 'IN_PROGRESS') throw ApiError.badRequest('Cannot save a completed/ended session');
 
+        const questions = await this.loadDeckQuestionIndex(session.deckId);
+
         await prisma.$transaction(async (tx) => {
             if (data.items && data.items.length > 0) {
                 for (const item of data.items) {
+                    const itemData = this.buildSessionItemData(item, questions);
                     await tx.deckSessionItem.upsert({
                         where: {
                             sessionId_deckQuestionId: {
@@ -493,19 +548,11 @@ export class DeckService {
                                 deckQuestionId: item.questionId,
                             },
                         },
-                        update: {
-                            wasViewed: item.wasViewed ?? true,
-                            selectedChoice: item.selectedChoice ?? null,
-                            isCorrect: item.isCorrect ?? null,
-                            interactedAt: new Date(),
-                        },
+                        update: itemData,
                         create: {
                             sessionId,
                             deckQuestionId: item.questionId,
-                            wasViewed: item.wasViewed ?? true,
-                            selectedChoice: item.selectedChoice ?? null,
-                            isCorrect: item.isCorrect ?? null,
-                            interactedAt: new Date(),
+                            ...itemData,
                         },
                     });
                 }
@@ -516,7 +563,7 @@ export class DeckService {
                 data: {
                     currentIndex: data.currentIndex,
                     score: data.score,
-                    totalItems: data.totalItems,
+                    totalItems: questions.size,
                     lastSavedAt: new Date(),
                 },
             });
@@ -554,9 +601,12 @@ export class DeckService {
         if (session.userId !== userId) throw ApiError.forbidden('Not your deck session');
         if (session.status !== 'IN_PROGRESS') throw ApiError.badRequest('Session is already finalized');
 
+        const questions = await this.loadDeckQuestionIndex(session.deckId);
+
         await prisma.$transaction(async (tx) => {
             if (data.items && data.items.length > 0) {
                 for (const item of data.items) {
+                    const itemData = this.buildSessionItemData(item, questions);
                     await tx.deckSessionItem.upsert({
                         where: {
                             sessionId_deckQuestionId: {
@@ -564,19 +614,11 @@ export class DeckService {
                                 deckQuestionId: item.questionId,
                             },
                         },
-                        update: {
-                            wasViewed: item.wasViewed ?? true,
-                            selectedChoice: item.selectedChoice ?? null,
-                            isCorrect: item.isCorrect ?? null,
-                            interactedAt: new Date(),
-                        },
+                        update: itemData,
                         create: {
                             sessionId,
                             deckQuestionId: item.questionId,
-                            wasViewed: item.wasViewed ?? true,
-                            selectedChoice: item.selectedChoice ?? null,
-                            isCorrect: item.isCorrect ?? null,
-                            interactedAt: new Date(),
+                            ...itemData,
                         },
                     });
                 }
@@ -589,7 +631,7 @@ export class DeckService {
                     endedAt: new Date(),
                     currentIndex: data.currentIndex,
                     score: data.score,
-                    totalItems: data.totalItems,
+                    totalItems: questions.size,
                     lastSavedAt: new Date(),
                 },
             });

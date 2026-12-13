@@ -38,6 +38,18 @@ export function buildTrackVisibilityFilter(trackId: string | null | undefined): 
     return { OR: or };
 }
 
+/**
+ * Whether a reviewee with `trackId` may reach a record linked to `trackLinks`.
+ * Untracked records are public; a missing reviewee track matches only those.
+ * Pure, so it can be shared by list filters, detail routes and attempts.
+ */
+export function isTrackVisible(
+    trackLinks: Array<{ trackId: string }>,
+    trackId: string | null | undefined,
+): boolean {
+    return trackLinks.length === 0 || (Boolean(trackId) && trackLinks.some((link) => link.trackId === trackId));
+}
+
 export interface DeckListWhereParams {
     subject?: string;
     categoryId?: string;

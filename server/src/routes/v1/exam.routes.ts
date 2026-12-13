@@ -9,10 +9,11 @@ const router = Router();
 
 router.use(authenticate);
 
-// All authenticated users can list and view exams
+// All authenticated users can list exams; reviewees receive sanitized payloads
+// and must use /:id/take, never the staff detail route that includes answers.
 router.get('/', examController.listExams);
 router.get('/managed', authorize('ADMIN', 'REVIEWER'), examController.listManagedExams);
-router.get('/:id', examController.getExam);
+router.get('/:id', authorize('ADMIN', 'REVIEWER'), examController.getExam);
 router.get('/:id/submission-analytics', authorize('ADMIN', 'REVIEWER'), examController.getSubmissionAnalytics);
 router.get('/:id/take', authorize('REVIEWEE'), examController.getExamForAttempt);
 

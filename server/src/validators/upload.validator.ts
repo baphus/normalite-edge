@@ -7,8 +7,8 @@ const imageDataUrlSchema = z
     .string()
     .min(1, 'fileDataUrl is required')
     .max(MAX_BASE64_LENGTH, 'File size exceeds the 1.5MB limit')
-    .refine((value) => /^data:image\/(png|jpe?g|webp|gif|bmp);base64,/i.test(value), {
-        message: 'fileDataUrl must be a valid base64 data:image payload (png, jpg, webp, gif, bmp)',
+    .refine((value) => /^data:image\/(png|jpe?g|webp);base64,/i.test(value), {
+        message: 'fileDataUrl must be a valid base64 data:image payload (png, jpg, webp)',
     });
 
 export const uploadImageSchema = z.object({

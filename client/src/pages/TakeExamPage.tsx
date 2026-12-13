@@ -20,6 +20,7 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog';
 import api from '@/lib/axios';
+import { useAuth } from '@/contexts/AuthContext';
 import { useStreakContext } from '@/contexts/StreakContext';
 import { toast } from 'sonner';
 import ExamLayout, { type QuestionStatus, type SectionTab } from '@/components/exam/ExamLayout';
@@ -147,6 +148,7 @@ const CHOICE_LABELS = ['A', 'B', 'C', 'D'];
 const TakeExamPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const { user } = useAuth();
     const { refetchStreak } = useStreakContext();
     const [exam, setExam] = useState<Exam | null>(null);
     const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -202,8 +204,16 @@ const TakeExamPage: React.FC = () => {
     const submitInFlightRef = useRef(false);
     const submittedThisSessionRef = useRef(false);
 
-    const draftKey = useMemo(() => (id ? `exam-draft:${id}` : ''), [id]);
-    const startedKey = useMemo(() => (id ? `exam-started:${id}` : ''), [id]);
+    // Namespaced by account: a shared browser must not surface the previous
+    // user's selected answers or a stale attempt id.
+    const draftKey = useMemo(
+        () => (id ? `exam-draft:${user?.id ?? 'anonymous'}:${id}` : ''),
+        [id, user?.id],
+    );
+    const startedKey = useMemo(
+        () => (id ? `exam-started:${user?.id ?? 'anonymous'}:${id}` : ''),
+        [id, user?.id],
+    );
     const shouldWarnOnLeave = Boolean(
         hasReviewedInstructions &&
         attemptId &&
@@ -454,27 +464,48 @@ const TakeExamPage: React.FC = () => {
 
     const writeDraft = useCallback((next: LocalDraft) => {
         if (!draftKey) return;
-        localStorage.setItem(draftKey, JSON.stringify(next));
+        try {
+            localStorage.setItem(draftKey, JSON.stringify(next));
+        } catch {
+            // Storage full or blocked — the server still has the attempt.
+        }
     }, [draftKey]);
 
     const clearDraft = useCallback(() => {
         if (!draftKey) return;
-        localStorage.removeItem(draftKey);
+        try {
+            localStorage.removeItem(draftKey);
+        } catch {
+            // Nothing to clean up if storage is unavailable.
+        }
     }, [draftKey]);
 
     const markExamStarted = useCallback(() => {
         if (!startedKey) return;
-        localStorage.setItem(startedKey, '1');
+        try {
+            localStorage.setItem(startedKey, '1');
+        } catch {
+            // Preference is best-effort only.
+        }
     }, [startedKey]);
 
     const clearExamStarted = useCallback(() => {
         if (!startedKey) return;
-        localStorage.removeItem(startedKey);
+        try {
+            localStorage.removeItem(startedKey);
+        } catch {
+            // Nothing to clean up if storage is unavailable.
+        }
     }, [startedKey]);
 
     useEffect(() => {
         if (!startedKey) return;
-        const hasStarted = localStorage.getItem(startedKey) === '1';
+        let hasStarted = false;
+        try {
+            hasStarted = localStorage.getItem(startedKey) === '1';
+        } catch {
+            hasStarted = false;
+        }
         if (hasStarted) {
             void Promise.resolve().then(() => setHasReviewedInstructions(true));
         }

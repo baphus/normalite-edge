@@ -85,7 +85,7 @@ export const examController = {
     }),
 
     getExamForAttempt: catchAsync(async (req: Request, res: Response) => {
-        const exam = await examService.getExamForAttempt(req.params.id as string);
+        const exam = await examService.getExamForAttempt(req.params.id as string, req.user!.userId);
         ApiResponse.success(res, exam);
     }),
 

@@ -1,7 +1,5 @@
-import { uploadImageToCloudinary } from '@/lib/upload';
+import { MAX_IMAGE_BYTES, uploadImageToCloudinary } from '@/lib/upload';
 import { toast } from 'sonner';
-
-const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 
 /**
  * Validates and uploads a question image, reporting failures via toast.
@@ -22,7 +20,7 @@ export async function uploadQuestionImageFromEvent(
         return null;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-        toast.error('Image must be 3MB or smaller.');
+        toast.error('Image must be 1.5MB or smaller.');
         return null;
     }
 

@@ -3,7 +3,7 @@ import { ApiError } from '../utils/ApiError';
 import { Role } from '@prisma/client';
 import { notificationService } from './notification.service';
 import { deckService } from './deck.service';
-import { buildTrackVisibilityFilter } from './revieweeVisibility';
+import { buildTrackVisibilityFilter, isTrackVisible } from './revieweeVisibility';
 import { cloudinaryService } from './cloudinary.service';
 import { isResultReleased } from './attempt.service';
 
@@ -431,13 +431,16 @@ export class ExamService {
 
     /**
      * Get exam for taking — hides correct answers and explanations.
+     * `userId` scopes the exam to the reviewee's track; a known exam id is not
+     * authorization to sit another program's paper.
      */
-    async getExamForAttempt(examId: string) {
+    async getExamForAttempt(examId: string, userId: string) {
         await this.closeExpiredLiveExams();
 
         const exam = await prisma.exam.findUnique({
             where: { id: examId },
             include: {
+                trackLinks: { select: { trackId: true } },
                 questions: {
                     orderBy: { orderNo: 'asc' },
                     select: {
@@ -456,6 +459,15 @@ export class ExamService {
         });
 
         if (!exam) throw ApiError.notFound('Exam not found');
+
+        const reviewee = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { trackId: true },
+        });
+        if (!isTrackVisible(exam.trackLinks, reviewee?.trackId)) {
+            throw ApiError.forbidden('This exam is not available for your program');
+        }
+
         if (exam.status !== 'LIVE') throw ApiError.forbidden('This exam is not currently live');
         if (exam.scheduleStart && exam.scheduleStart.getTime() > Date.now()) {
             throw ApiError.forbidden('This exam is scheduled and has not opened yet');

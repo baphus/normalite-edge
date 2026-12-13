@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/dialog';
 import { Calendar } from '@/components/ui/calendar';
 import api from '@/lib/axios';
+import { safeExternalUrl } from '@/lib/safeUrl';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 
@@ -1507,9 +1508,9 @@ const EventCard: React.FC<EventCardProps> = ({
 
                 {/* Actions */}
                 <div className="flex items-center gap-0.5 shrink-0">
-                    {event.type === 'conference' && event.meta?.meetingLink ? (
+                    {event.type === 'conference' && safeExternalUrl(event.meta?.meetingLink) ? (
                         <a
-                            href={String(event.meta.meetingLink)}
+                            href={safeExternalUrl(event.meta?.meetingLink)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="h-6 w-6 rounded flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors"
@@ -1518,9 +1519,9 @@ const EventCard: React.FC<EventCardProps> = ({
                             <ExternalLink size={11} />
                         </a>
                     ) : null}
-                    {event.type === 'conference' && event.meta?.recordingLink ? (
+                    {event.type === 'conference' && safeExternalUrl(event.meta?.recordingLink) ? (
                         <a
-                            href={String(event.meta.recordingLink)}
+                            href={safeExternalUrl(event.meta?.recordingLink)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="h-6 w-6 rounded flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors"
@@ -1568,9 +1569,9 @@ const EventCard: React.FC<EventCardProps> = ({
                     {event.meta?.description ? (
                         <p className="text-[10px] text-gray-400 leading-relaxed">{String(event.meta.description)}</p>
                     ) : null}
-                    {event.meta?.recordingLink ? (
+                    {safeExternalUrl(event.meta?.recordingLink) ? (
                         <a
-                            href={String(event.meta.recordingLink)}
+                            href={safeExternalUrl(event.meta?.recordingLink)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-[10px] font-semibold text-violet-600 hover:text-violet-700 hover:underline inline-flex items-center gap-1"

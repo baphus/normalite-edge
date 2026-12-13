@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { isAxiosError } from 'axios';
 import { AlertCircle, ArrowRight, Camera, UserRound } from 'lucide-react';
 import api from '@/lib/axios';
-import { uploadProfilePictureBeforeRegistration } from '@/lib/upload';
+import { MAX_IMAGE_BYTES, uploadProfilePictureBeforeRegistration } from '@/lib/upload';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -117,9 +117,9 @@ const ProfileForm: React.FC<{
             return;
         }
 
-        const maxFileSizeInBytes = 3 * 1024 * 1024;
+        const maxFileSizeInBytes = MAX_IMAGE_BYTES;
         if (file.size > maxFileSizeInBytes) {
-            setError('Image must be 3MB or smaller.');
+            setError('Image must be 1.5MB or smaller.');
             return;
         }
 

@@ -1,5 +1,10 @@
 # Security Audit Report — Normalite EDGE
 
+> **Historical document.** This audit predates the Supabase Auth migration.
+> References to JWT secrets, `/auth/login`, refresh cookies and CSRF middleware
+> describe the retired design and no longer match the code. See
+> `docs/audit-remediation-2026-12.md` for the current audit and fixes.
+
 **Date**: July 11, 2026
 **Scope**: Full-stack application (Express backend + React frontend)
 **Auditor**: Automated code review with manual verification

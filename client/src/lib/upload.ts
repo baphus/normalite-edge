@@ -4,16 +4,24 @@ const ALLOWED_IMAGE_TYPES = new Set([
     'image/png',
     'image/jpeg',
     'image/webp',
-    'image/gif',
-    'image/bmp',
 ]);
+
+/**
+ * Keep the encoded payload under the server's 2MB JSON body and its 2,000,000
+ * character base64 ceiling. 1.4MB binary encodes to ~1.87MB of base64.
+ */
+export const MAX_IMAGE_BYTES = 1_400_000;
 
 function validateImageFile(file: File): void {
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
         throw new Error(
             `Invalid file type: ${file.type || 'unknown'}. ` +
-            `Only PNG, JPEG, WebP, GIF, and BMP images are allowed.`
+            `Only PNG, JPEG, and WebP images are allowed.`
         );
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+        throw new Error('Image must be 1.5MB or smaller.');
     }
 }
 

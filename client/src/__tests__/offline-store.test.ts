@@ -9,6 +9,7 @@ import {
     getDeckProgress,
     cacheDashboardStats,
     getCachedDashboardStats,
+    clearOfflineDataForUser,
     type DeckCache,
     type DeckProgress,
 } from '@/lib/offline-store';
@@ -55,8 +56,8 @@ function makeProgress(overrides: Partial<DeckProgress> = {}): DeckProgress {
 
 describe('offline-store', () => {
     it('round-trips a deck through cacheDeck and getCachedDeck', async () => {
-        await cacheDeck(makeDeck());
-        const cached = await getCachedDeck('deck-1');
+        await cacheDeck('user-a', makeDeck());
+        const cached = await getCachedDeck('user-a', 'deck-1');
         expect(cached).toBeDefined();
         expect(cached?.id).toBe('deck-1');
         expect(cached?.title).toBe('Gen Ed Set A');
@@ -65,9 +66,18 @@ describe('offline-store', () => {
         expect(cached?.cachedAt).toBe(1700000000000);
     });
 
+    it('never returns one account\'s cached deck to another', async () => {
+        await cacheDeck('user-a', makeDeck());
+        expect(await getCachedDeck('user-b', 'deck-1')).toBeUndefined();
+        expect(await getAllCachedDecks('user-b')).toHaveLength(0);
+
+        await clearOfflineDataForUser('user-a');
+        expect(await getCachedDeck('user-a', 'deck-1')).toBeUndefined();
+    });
+
     it('round-trips progress through saveDeckProgress and getDeckProgress', async () => {
-        await saveDeckProgress(makeProgress());
-        const progress = await getDeckProgress('deck-1');
+        await saveDeckProgress('user-a', makeProgress());
+        const progress = await getDeckProgress('user-a', 'deck-1');
         expect(progress).toBeDefined();
         expect(progress?.deckId).toBe('deck-1');
         expect(progress?.cardsViewed).toBe(3);
@@ -76,20 +86,20 @@ describe('offline-store', () => {
     });
 
     it('returns every cached deck from getAllCachedDecks', async () => {
-        await cacheDeck(makeDeck({ id: 'deck-1', title: 'Deck One' }));
-        await cacheDeck(makeDeck({ id: 'deck-2', title: 'Deck Two' }));
+        await cacheDeck('user-a', makeDeck({ id: 'deck-1', title: 'Deck One' }));
+        await cacheDeck('user-a', makeDeck({ id: 'deck-2', title: 'Deck Two' }));
         const all = await getAllCachedDecks();
         expect(all).toHaveLength(2);
         expect(all.map((deck) => deck.id).sort()).toEqual(['deck-1', 'deck-2']);
     });
 
     it('removes a deck with deleteCachedDeck', async () => {
-        await cacheDeck(makeDeck({ id: 'deck-1' }));
-        await cacheDeck(makeDeck({ id: 'deck-2' }));
-        await deleteCachedDeck('deck-1');
+        await cacheDeck('user-a', makeDeck({ id: 'deck-1' }));
+        await cacheDeck('user-a', makeDeck({ id: 'deck-2' }));
+        await deleteCachedDeck('user-a', 'deck-1');
 
-        expect(await getCachedDeck('deck-1')).toBeUndefined();
-        expect(await getCachedDeck('deck-2')).toBeDefined();
+        expect(await getCachedDeck('user-a', 'deck-1')).toBeUndefined();
+        expect(await getCachedDeck('user-a', 'deck-2')).toBeDefined();
     });
 
     it('round-trips dashboard stats and isolates them per user', async () => {

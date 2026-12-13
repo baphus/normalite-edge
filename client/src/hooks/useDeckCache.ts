@@ -3,11 +3,12 @@ import {
     cacheDeck as persistDeck,
     getCachedDeck,
     type DeckCache,
+    type StoredDeck,
 } from '@/lib/offline-store';
 
 export interface UseDeckCacheResult {
     /** The most recent cached copy of this deck, if one exists. */
-    cachedDeck: DeckCache | null;
+    cachedDeck: StoredDeck | null;
     /** Persist a freshly fetched deck and make it the current cached copy. */
     cacheDeck: (deck: DeckCache) => Promise<void>;
     /** Whether the browser currently reports being offline. */
@@ -23,26 +24,27 @@ export interface UseDeckCacheResult {
  * - `cacheDeck(deck)`, which the page calls on a successful fetch so the next
  *   visit (or the next outage) can serve from the store.
  *
- * The page decides when a cached copy is the right thing to show; the hook
- * only guarantees the cache is current and available.
+ * `userId` namespaces every read and write. Without it the hook neither reads
+ * nor persists anything, so a page that renders before auth resolves cannot
+ * touch another account's cached deck.
  */
-export function useDeckCache(deckId?: string): UseDeckCacheResult {
-    const [cachedDeck, setCachedDeck] = useState<DeckCache | null>(null);
+export function useDeckCache(deckId?: string, userId?: string): UseDeckCacheResult {
+    const [cachedDeck, setCachedDeck] = useState<StoredDeck | null>(null);
     const [isOffline, setIsOffline] = useState<boolean>(() =>
         typeof navigator !== 'undefined' ? !navigator.onLine : false,
     );
 
     // Keep the latest cachedDeck readable from stable callbacks without
     // forcing them into effect dependency arrays.
-    const cachedDeckRef = useRef<DeckCache | null>(null);
+    const cachedDeckRef = useRef<StoredDeck | null>(null);
     useEffect(() => {
         cachedDeckRef.current = cachedDeck;
     }, [cachedDeck]);
 
     useEffect(() => {
-        if (!deckId) return;
+        if (!deckId || !userId) return;
         let cancelled = false;
-        getCachedDeck(deckId)
+        getCachedDeck(userId, deckId)
             .then((deck) => {
                 if (!cancelled) setCachedDeck(deck ?? null);
             })
@@ -52,7 +54,7 @@ export function useDeckCache(deckId?: string): UseDeckCacheResult {
         return () => {
             cancelled = true;
         };
-    }, [deckId]);
+    }, [deckId, userId]);
 
     useEffect(() => {
         const handleOnline = () => setIsOffline(false);
@@ -66,10 +68,11 @@ export function useDeckCache(deckId?: string): UseDeckCacheResult {
     }, []);
 
     const cacheDeck = useCallback(async (deck: DeckCache) => {
-        await persistDeck(deck);
-        cachedDeckRef.current = deck;
-        setCachedDeck(deck);
-    }, []);
+        if (!userId) return;
+        await persistDeck(userId, deck);
+        cachedDeckRef.current = { ...deck, cacheKey: `${userId}:${deck.id}` };
+        setCachedDeck(cachedDeckRef.current);
+    }, [userId]);
 
     return { cachedDeck, cacheDeck, isOffline };
 }

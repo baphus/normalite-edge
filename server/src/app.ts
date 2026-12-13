@@ -1,8 +1,7 @@
-import express, { type Request } from 'express';
+import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import { ipKeyGenerator } from 'express-rate-limit';
 import { slidingWindowLimiter } from './middleware/slidingWindowLimiter';
 import { corsOptions } from './config/cors';
 import { errorHandler } from './middleware/errorHandler';
@@ -31,54 +30,22 @@ app.use(helmet({
 }));
 
 // ─── Rate Limiting ─────────────────────────────────────
-/**
- * Extract a stable key from the request for rate limiting.
- *
- * Authenticated requests are keyed by the Supabase user ID (decoded from the
- * JWT payload without signature verification — we only need a stable key, not
- * an access grant).  Unauthenticated or malformed-token requests fall back to
- * IP, so anonymous traffic is still bounded.
- *
- * This prevents users behind a shared NAT (campus, school, corporate network)
- * from exhausting a single IP bucket during normal browsing.
- */
-function rateLimitKey(req: Request): string {
-    const auth = req.headers.authorization;
-    if (auth?.startsWith('Bearer ')) {
-        try {
-            const payload = JSON.parse(
-                Buffer.from(auth.slice(7).split('.')[1], 'base64url').toString(),
-            );
-            if (typeof payload.sub === 'string') return `user:${payload.sub}`;
-        } catch {
-            // Malformed token — fall through to IP keying.
-        }
-    }
-    return ipKeyGenerator(req.ip ?? 'unknown');
-}
+// Anonymous traffic is keyed by IP only. Deriving a key from the JWT payload
+// before verification is worthless: an attacker can vary `sub` on every forged
+// token and receive a fresh bucket each request. The per-identity quota lives
+// in `middleware/authenticatedRateLimit.ts`, after `authenticate` has proven
+// who the caller is.
 
-// Sliding window counter — prevents burst-at-boundary abuse.
-// Weighted estimate: (prev_count × overlap_ratio) + curr_count.
-// ~90%+ accuracy, O(1) memory per client.
-
-// Global: 300 requests per 15 minutes per user (or IP for anonymous traffic)
-const globalLimiter = slidingWindowLimiter({
+// Coarse ceiling for anonymous traffic. Deliberately high: a campus NAT shares
+// one address, so this bounds a flood rather than policing normal browsing.
+// The real per-user quota is applied after authentication.
+const anonymousLimiter = slidingWindowLimiter({
     windowMs: 15 * 60 * 1000,
-    max: 300,
-    keyGenerator: rateLimitKey,
+    max: 3000,
     message: 'Too many requests, please try again later',
 });
 
-// Exam flow: 600 requests per 15 minutes — save/submit endpoints are
-// time-critical during live exams and must not be throttled by general browsing.
-const examLimiter = slidingWindowLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 600,
-    keyGenerator: rateLimitKey,
-    message: 'Too many exam requests, please try again later',
-});
-
-// Strict: 10 attempts per 15 minutes for auth endpoints
+// Strict: 10 attempts per 15 minutes for unauthenticated account creation
 const authLimiter = slidingWindowLimiter({
     windowMs: 15 * 60 * 1000,
     max: 10,
@@ -104,13 +71,12 @@ app.use(cookieParser());
 
 // Apply rate limiters.
 // Sign-in itself is rate-limited by Supabase, since it never reaches this
-// service. What is limited here is account creation and the admin
-// provisioning surface.
+// service. What is limited here is account creation, the admin provisioning
+// surface, and the anonymous traffic floor. Authenticated requests also pass
+// through the per-identity limiter inside `authenticate`.
 app.use('/api/v1/auth/complete-profile', authLimiter);
 app.use('/api/v1/auth/session-start', authLimiter);
-// Exam save/submit gets a higher limit — these are time-critical during live exams.
-app.use('/api/v1/attempts', examLimiter);
-app.use('/api/v1', globalLimiter);
+app.use('/api/v1', anonymousLimiter);
 
 // ─── Health Check ──────────────────────────────────────
 app.get('/api/health', (_req, res) => {

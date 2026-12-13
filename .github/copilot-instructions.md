@@ -51,7 +51,7 @@ The project requires running frontend and backend in separate terminals:
 - **Prisma**: Use `prisma` client instance for all DB operations.
 
 ### Authentication & Authorization
-- **Login**: `/auth/login` returns `{ accessToken, user }`. Store token in `localStorage`, user in Context.
+- **Authentication**: Supabase Auth issues sessions in the browser; API calls send the access token as a Bearer token.
 - **Refresh**: Handled automatically by axios interceptor on 401 response (see `client/src/lib/axios.ts`).
 - **RBAC**: Middleware checks `user.role` (ADMIN, REVIEWER, REVIEWEE). Refer to `REQUIREMENTS.md` for role-specific permissions.
 

@@ -2,6 +2,7 @@ import prisma from '../config/db';
 import { ApiError } from '../utils/ApiError';
 import { notificationService } from './notification.service';
 import { streakService } from './streak.service';
+import { isTrackVisible } from './revieweeVisibility';
 
 /**
  * Decide whether a submitted attempt's result should be revealed to its owner.
@@ -361,6 +362,7 @@ export class AttemptService {
         const exam = await prisma.exam.findUnique({
             where: { id: examId },
             include: {
+                trackLinks: { select: { trackId: true } },
                 questions: {
                     orderBy: { orderNo: 'asc' },
                     select: {
@@ -378,6 +380,17 @@ export class AttemptService {
         });
 
         if (!exam) throw ApiError.notFound('Exam not found');
+
+        // Track scoping is an authorization gate, not just a list filter: a
+        // known exam id must not open another program's paper.
+        const reviewee = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { trackId: true },
+        });
+        if (!isTrackVisible(exam.trackLinks, reviewee?.trackId)) {
+            throw ApiError.forbidden('This exam is not available for your program');
+        }
+
         if (exam.status !== 'LIVE') throw ApiError.forbidden('Exam is not currently live');
         if (exam.scheduleStart && exam.scheduleStart.getTime() > Date.now()) {
             throw ApiError.forbidden('This exam is scheduled and has not opened yet');

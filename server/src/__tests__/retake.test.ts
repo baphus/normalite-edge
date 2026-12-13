@@ -47,6 +47,7 @@ function baseExam(overrides: Record<string, any> = {}) {
         scheduleEnd: null,
         allowRetakes: false,
         createdBy: 'admin-1',
+        trackLinks: [],
         questions: QUESTIONS,
         ...overrides,
     };
@@ -124,6 +125,9 @@ function createMockPrisma() {
         exam: {
             updateMany: async () => ({ count: 0 }),
             findUnique: async () => state.exam,
+        },
+        user: {
+            findUnique: async () => ({ trackId: null }),
         },
         $transaction: async (fn: any) => fn(tx),
     };

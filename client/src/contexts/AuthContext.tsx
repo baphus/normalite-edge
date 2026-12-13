@@ -3,6 +3,8 @@ import { isAxiosError } from 'axios';
 import type { Session } from '@supabase/supabase-js';
 import api from '../lib/axios';
 import { supabase, OAUTH_REDIRECT_URL } from '../lib/supabase';
+import { clearOfflineDataForUser } from '../lib/offline-store';
+import { processQueue, setActiveSyncUser } from '../lib/offline-sync';
 import { formatUserDisplayName } from '../lib/formatUserDisplayName';
 
 export interface User {
@@ -91,6 +93,21 @@ const normalizeUser = (userData: User): User => ({
     ...userData,
     name: formatUserDisplayName(userData),
 });
+
+/** Remove this account's locally held exam drafts and started flags. */
+const clearExamDrafts = (userId: string) => {
+    const prefixes = [`exam-draft:${userId}:`, `exam-started:${userId}:`];
+    try {
+        for (let index = window.localStorage.length - 1; index >= 0; index--) {
+            const key = window.localStorage.key(index);
+            if (key && prefixes.some((prefix) => key.startsWith(prefix))) {
+                window.localStorage.removeItem(key);
+            }
+        }
+    } catch {
+        // Storage disabled — there is nothing to clear.
+    }
+};
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [session, setSession] = useState<Session | null>(null);
@@ -198,6 +215,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
     }, [sessionResolved, session, loadProfile]);
 
+    // Only the signed-in account may flush its offline queue. Kicking a flush
+    // here also drains anything parked while the previous account was leaving.
+    useEffect(() => {
+        const userId = session?.user?.id ?? null;
+        setActiveSyncUser(userId);
+        if (userId) void processQueue(userId);
+    }, [session?.user?.id]);
+
     const signInWithGoogle = useCallback(async (redirectPath?: string) => {
         const redirectTo = redirectPath
             ? `${OAUTH_REDIRECT_URL}?next=${encodeURIComponent(redirectPath)}`
@@ -234,6 +259,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch {
             // Recording the sign-out is best-effort; never block it.
         } finally {
+            // A shared browser must not keep this account's decks, progress or
+            // exam drafts readable after the next person signs in.
+            if (user?.id) {
+                clearExamDrafts(user.id);
+                await clearOfflineDataForUser(user.id).catch(() => undefined);
+            }
             await supabase.auth.signOut();
             setUser(null);
             setPending(null);
@@ -241,7 +272,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             reportedSessionRef.current = null;
             window.location.href = '/login';
         }
-    }, []);
+    }, [user?.id]);
 
     const updateUser = useCallback((userData: User) => {
         setUser(normalizeUser(userData));

@@ -89,17 +89,10 @@ Copy-paste this template and fill in YOUR values:
 
 ```
 NODE_ENV=production
-PORT=3000
 DATABASE_URL=[PASTE_SUPABASE_CONNECTION_STRING]
 DIRECT_URL=[PASTE_SUPABASE_DIRECT_CONNECTION_STRING]
-PRISMA_CONNECTION_LIMIT=1
-PRISMA_POOL_TIMEOUT=30
-JWT_ACCESS_SECRET=[PASTE_GENERATED_SECRET_1]
-JWT_REFRESH_SECRET=[PASTE_GENERATED_SECRET_2]
-JWT_ACCESS_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-GOOGLE_CLIENT_ID=[YOUR_GOOGLE_ID]
-GOOGLE_CLIENT_SECRET=[YOUR_GOOGLE_SECRET]
+SUPABASE_URL=https://[PROJECT-REF].supabase.co
+SUPABASE_SERVICE_ROLE_KEY=[PASTE_SERVICE_ROLE_KEY]
 CLIENT_URL=https://[YOUR_FRONTEND_DOMAIN].vercel.app
 CLOUDINARY_CLOUD_NAME=[YOUR_CLOUDINARY_NAME]
 CLOUDINARY_API_KEY=[YOUR_CLOUDINARY_API_KEY]
@@ -107,18 +100,18 @@ CLOUDINARY_API_SECRET=[YOUR_CLOUDINARY_API_SECRET]
 ```
 
 - [ ] All environment variables entered
-- [ ] DATABASE_URL is Supabase connection string
-- [ ] DIRECT_URL is Supabase direct DB host
-- [ ] JWT secrets are unique and strong
+- [ ] DATABASE_URL is the Supabase pooled connection string
+- [ ] DIRECT_URL is the Supabase direct DB host
+- [ ] `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set (server exits without them)
 - [ ] CLIENT_URL will be your Vercel domain (update after frontend deploy)
-- [ ] Optional vars (Google, Cloudinary) filled if applicable
+- [ ] Optional Cloudinary vars filled if image uploads are needed
 
 ### Deploy
 
 - [ ] Click **Create Web Service**
 - [ ] Wait for build to complete (~5-10 minutes)
 - [ ] Check logs for errors
-- [ ] Verify success: `curl https://normalite-edge-api.onrender.com/api/v1/health`
+- [ ] Verify success: `curl https://normalite-edge-api.onrender.com/api/health`
 - [ ] Should return: `{"status":"ok","timestamp":"..."}`
 
 **Note your Render URL**: `https://normalite-edge-api.onrender.com`
@@ -195,7 +188,7 @@ DATABASE_URL="postgresql://..." npm run db:seed
 ### Test Backend Connectivity
 
 ```bash
-curl https://normalite-edge-api.onrender.com/api/v1/health
+curl https://normalite-edge-api.onrender.com/api/health
 ```
 
 - [ ] Response is: `{"status":"ok","timestamp":"..."}`
@@ -300,7 +293,7 @@ curl https://normalite-edge-api.onrender.com/api/v1/health
 
 ### Frontend can't connect to backend
 1. Verify `VITE_API_URL` in Vercel matches Render URL exactly
-2. Check Render backend is running: `curl https://...onrender.com/api/v1/health`
+2. Check Render backend is running: `curl https://...onrender.com/api/health`
 3. Check browser Network tab for CORS errors
 4. Verify `CLIENT_URL` in Render matches Vercel domain exactly
 5. Redeploy both if you made changes

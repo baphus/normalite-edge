@@ -27,7 +27,7 @@ Normalite EDGE is deployed to:
 
 1. **Read first**: [DEPLOYMENT.md](./DEPLOYMENT.md) - Complete deployment guide
 2. **Follow checklist**: [DEPLOYMENT_CHECKLIST.md](./DEPLOYMENT_CHECKLIST.md) - Step-by-step verification
-3. **Generate secrets**: `node setup-deployment-vars.js` - Create JWT secrets for production
+3. **Environment variables**: copy `server/.env.example` and `client/.env.example`
 
 ## 📚 Documentation
 
@@ -42,8 +42,9 @@ Normalite EDGE is deployed to:
 
 - **Frontend**: React 19 + TypeScript + Tailwind CSS 4 + Vite
 - **Backend**: Node.js + Express + Prisma + PostgreSQL
+- **Auth**: Supabase Auth (Google OAuth + email/password)
 - **State Management**: React Context + React Hook Form
-- **API**: RESTful API at `/api/v1` with JWT authentication
+- **API**: RESTful API at `/api/v1` with Supabase access tokens
 
 ### Project Structure
 
@@ -80,10 +81,13 @@ normalite-edge/
 ```env
 NODE_ENV=development
 PORT=5000
-DATABASE_URL=postgresql://user:password@localhost:5432/normalite_db
-JWT_ACCESS_SECRET=dev-secret
-JWT_REFRESH_SECRET=dev-secret
 CLIENT_URL=http://localhost:5173
+
+DATABASE_URL=postgresql://...
+DIRECT_URL=postgresql://...
+
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 ```
 
 See [server/.env.example](./server/.env.example) for all options.
@@ -92,6 +96,8 @@ See [server/.env.example](./server/.env.example) for all options.
 
 ```env
 VITE_API_URL=http://localhost:5000/api/v1
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
 
 See [client/.env.example](./client/.env.example) for all options.
@@ -128,9 +134,14 @@ See [DEPLOYMENT_CHECKLIST.md](./DEPLOYMENT_CHECKLIST.md) for step-by-step instru
 Base URL: `http://localhost:5000/api/v1`
 
 ### Authentication
-- `POST /auth/login` - User login
-- `POST /auth/refresh` - Refresh access token
-- `POST /auth/logout` - User logout
+
+Sign-in, sign-up, password reset and token refresh happen directly between the
+browser and Supabase. The API only verifies access tokens.
+
+- `GET /auth/me` - Current auth state for the caller's Supabase session
+- `POST /auth/complete-profile` - Create the application account after Google sign-in
+- `POST /auth/session-start` - Record the sign-in in the audit log
+- `POST /auth/logout` - Record the sign-out
 
 ### Users
 - `GET /users` - List users (admin only)
@@ -148,11 +159,17 @@ For all endpoints, see server routes in `server/src/routes/v1/`
 
 ## 🔑 Authentication
 
-Uses JWT with dual tokens:
-- **Access Token**: Short-lived (15m), sent in Authorization header
-- **Refresh Token**: Long-lived (7d), sent as HTTP-only cookie
+Supabase Auth owns credentials and sessions:
 
-Automatic refresh handled by axios interceptor in `client/src/lib/axios.ts`
+- The browser signs in with Google OAuth or email/password via `@supabase/supabase-js`.
+- Each API request carries the Supabase access token as a Bearer token.
+- The server verifies it against the project's remote JWKS (asymmetric keys),
+  then reads the caller's role and status from `public.users` on every request.
+- A valid Supabase session without a `public.users` row gets **403 "Profile
+  setup required"** — that is the normal pre-registration state, not a sign-out.
+
+See `client/src/lib/supabase.ts`, `client/src/lib/axios.ts`, and
+`server/src/middleware/authenticate.ts`.
 
 ## 👥 Roles & Permissions
 
@@ -184,10 +201,10 @@ cd client && npm run dev
 
 ```bash
 # Frontend
-cd client && npm run tsc:check && npm run lint
+cd client && npm run lint && npx tsc -b
 
 # Backend
-cd server && npm run tsc:check
+cd server && npx tsc --noEmit
 ```
 
 ### Commit & push

@@ -15,6 +15,10 @@ services:
     # root, where there is no package.json.
     rootDir: server
     plan: standard
+    # Security state (sliding-window limits, SSE tickets, live notifications)
+    # lives in process memory. More than one instance would split those and
+    # multiply every client's quota. Scale out only with a shared store.
+    numInstances: 1
     region: ohio
     buildCommand: npm install --include=dev && npm run build
     startCommand: npm start

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDeckListWhere, buildTrackVisibilityFilter } from '../services/revieweeVisibility';
+import { buildDeckListWhere, buildTrackVisibilityFilter, isTrackVisible } from '../services/revieweeVisibility';
 
 /**
  * `GET /decks` scoped reviewees to their track only when a track *name* was
@@ -25,6 +25,25 @@ function trackFilterOf(where: Record<string, any>) {
     const and: any[] = where.AND || [];
     return and.find((clause) => Array.isArray(clause?.OR) && clause.OR.some((o: any) => o?.trackLinks));
 }
+
+describe('isTrackVisible', () => {
+    it('allows an exam with no track links', () => {
+        assert.equal(isTrackVisible([], REVIEWEE_TRACK), true);
+        assert.equal(isTrackVisible([], null), true);
+    });
+
+    it('allows an exam linked to the reviewee track', () => {
+        assert.equal(isTrackVisible([{ trackId: REVIEWEE_TRACK }], REVIEWEE_TRACK), true);
+    });
+
+    it('refuses an exam linked only to another track', () => {
+        assert.equal(isTrackVisible([{ trackId: 'other-track' }], REVIEWEE_TRACK), false);
+    });
+
+    it('refuses every tracked exam when the reviewee has no track', () => {
+        assert.equal(isTrackVisible([{ trackId: REVIEWEE_TRACK }], null), false);
+    });
+});
 
 describe('buildTrackVisibilityFilter', () => {
     it('always allows decks with no track links', () => {

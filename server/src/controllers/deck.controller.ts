@@ -49,7 +49,10 @@ export const deckController = {
 
     getDeck: catchAsync(async (req: Request, res: Response) => {
         const includeQuestions = req.query.questions !== 'false';
-        const deck = await deckService.getDeck(req.params.id as string, includeQuestions);
+        const deck = await deckService.getDeck(req.params.id as string, includeQuestions, {
+            userId: req.user!.userId,
+            role: req.user!.role as any,
+        });
         ApiResponse.success(res, deck);
     }),
 

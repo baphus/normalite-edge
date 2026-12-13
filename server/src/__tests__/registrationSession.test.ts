@@ -32,7 +32,7 @@ const GOOGLE_IDENTITY: SupabaseIdentity = {
 const run = (headers: Record<string, string> = { authorization: 'Bearer valid' }) =>
     new Promise<{ error?: { statusCode?: number; message?: string }; req: Request }>((resolve) => {
         const req = { headers } as unknown as Request;
-        requireRegistrationSession(req, {} as Response, (error?: unknown) =>
+        requireRegistrationSession(req, { setHeader: () => undefined } as unknown as Response, (error?: unknown) =>
             resolve({ error: error as { statusCode?: number; message?: string }, req })
         );
     });

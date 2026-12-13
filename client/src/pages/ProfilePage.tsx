@@ -22,7 +22,7 @@ import { isAxiosError } from 'axios';
 import type { AxiosResponse } from 'axios';
 import api from '@/lib/axios';
 import { formatUserDisplayName } from '@/lib/formatUserDisplayName';
-import { uploadImageToCloudinary } from '@/lib/upload';
+import { MAX_IMAGE_BYTES, uploadImageToCloudinary } from '@/lib/upload';
 import { NO_SUFFIX_VALUE, SUFFIX_OPTIONS, YEAR_LEVEL_OPTIONS } from '@/lib/userOptions';
 import { toast } from 'sonner';
 import ImageCropDialog from '@/components/ui/image-crop-dialog';
@@ -368,9 +368,9 @@ const ProfilePage: React.FC = () => {
             return;
         }
 
-        const maxFileSizeInBytes = 3 * 1024 * 1024;
+        const maxFileSizeInBytes = MAX_IMAGE_BYTES;
         if (file.size > maxFileSizeInBytes) {
-            toast.error('Image must be 3MB or smaller.');
+            toast.error('Image must be 1.5MB or smaller.');
             return;
         }
 

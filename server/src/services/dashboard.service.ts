@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import prisma from '../config/db';
 import { ApiError } from '../utils/ApiError';
 import { buildTrackVisibilityFilter } from './revieweeVisibility';
@@ -113,27 +114,36 @@ export class DashboardService {
         return seed.split('').reduce((acc, char) => ((acc * 31) + char.charCodeAt(0)) >>> 0, 7);
     }
 
-    async getDailyQuestion(userId: string) {
+    /**
+     * The one predicate both daily-question endpoints use: a live exam inside
+     * its schedule window, visible to the reviewee's track. `programTrack` is
+     * legacy free text and is not an authorization input.
+     */
+    private async dailyQuestionWhere(
+        userId: string,
+        questionId?: string,
+    ): Promise<Prisma.ExamQuestionWhereInput> {
         const user = await prisma.user.findUnique({
             where: { id: userId },
-            select: { programTrack: true },
+            select: { trackId: true },
         });
+        const now = new Date();
 
-        const where: any = {
+        return {
+            ...(questionId ? { id: questionId } : {}),
             exam: {
                 status: 'LIVE',
+                AND: [
+                    { OR: [{ scheduleStart: null }, { scheduleStart: { lte: now } }] },
+                    { OR: [{ scheduleEnd: null }, { scheduleEnd: { gt: now } }] },
+                    buildTrackVisibilityFilter(user?.trackId),
+                ],
             },
         };
+    }
 
-        if (user?.programTrack) {
-            where.exam = {
-                status: 'LIVE',
-                OR: [
-                    { programTrack: user.programTrack },
-                    { programTrack: null },
-                ],
-            };
-        }
+    async getDailyQuestion(userId: string) {
+        const where = await this.dailyQuestionWhere(userId);
 
         const totalQuestions = await prisma.examQuestion.count({ where });
         if (totalQuestions === 0) {
@@ -184,27 +194,7 @@ export class DashboardService {
     }
 
     async checkDailyQuestionAnswer(userId: string, questionId: string, selectedChoice: string, timezoneOffsetMinutes: number = 0) {
-        const user = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { programTrack: true },
-        });
-
-        const where: any = {
-            id: questionId,
-            exam: {
-                status: 'LIVE',
-            },
-        };
-
-        if (user?.programTrack) {
-            where.exam = {
-                status: 'LIVE',
-                OR: [
-                    { programTrack: user.programTrack },
-                    { programTrack: null },
-                ],
-            };
-        }
+        const where = await this.dailyQuestionWhere(userId, questionId);
 
         const question = await prisma.examQuestion.findFirst({
             where,
