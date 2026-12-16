@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import AuthLayout from '@/components/marketing/AuthLayout';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
@@ -10,6 +9,8 @@ const STEPS = [
     'Pick your program track, campus, year and section',
     'Start taking mock exams straight away',
 ];
+
+const LINK_CLASS = 'mkt-focus rounded-sm font-semibold text-primary underline-offset-4 hover:underline';
 
 /**
  * Sign-up entry point.
@@ -37,7 +38,7 @@ const RegisterPage: React.FC = () => {
             footer={
                 <>
                     Already have an account?{' '}
-                    <Link to="/login" className="font-semibold text-primary hover:underline">
+                    <Link to="/login" className={LINK_CLASS}>
                         Log in
                     </Link>
                 </>
@@ -45,25 +46,29 @@ const RegisterPage: React.FC = () => {
         >
             <GoogleSignInButton label="Sign up with Google" />
 
-            <p className="mt-3 text-center text-xs text-[#6B5B5B]">
-                Only <strong>@cnu.edu.ph</strong> accounts can register.
+            <p className="mt-3 text-center text-[13px] text-[#6b5750]">
+                Only <strong className="font-semibold text-[#3a2727]">@cnu.edu.ph</strong> accounts
+                can register.
             </p>
 
-            <ul className="mt-8 flex flex-col gap-3 rounded-lg border border-[#e6ddd3] bg-white/60 p-5">
+            <ol
+                aria-label="Sign-up steps"
+                className="mt-7 overflow-hidden rounded-[14px] border border-[#e6ddd3] bg-[#fbf8f4]"
+            >
                 {STEPS.map((step, index) => (
-                    <li key={step} className="flex items-start gap-3 text-sm text-[#3d2c2c]">
-                        <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-primary" />
-                        <span>
-                            <span className="font-mono text-[11px] text-[#9a8a8a]">
-                                {String(index + 1).padStart(2, '0')}
-                            </span>{' '}
-                            {step}
+                    <li
+                        key={step}
+                        className="flex items-start gap-3.5 border-b border-[#e6ddd3] px-4 py-3.5 last:border-b-0"
+                    >
+                        <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-[rgba(122,30,30,0.08)] font-mono text-[11px] font-semibold text-primary">
+                            {index + 1}
                         </span>
+                        <span className="text-[14.5px] leading-[1.5] text-[#3a2727]">{step}</span>
                     </li>
                 ))}
-            </ul>
+            </ol>
 
-            <p className="mt-6 text-center text-xs leading-relaxed text-[#6B5B5B]">
+            <p className="mt-6 text-center text-[13px] leading-[1.6] text-[#6b5750]">
                 Reviewers and partners from outside the university are added by an administrator.
             </p>
         </AuthLayout>

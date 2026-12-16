@@ -46,12 +46,12 @@ const GoogleSignInButton: React.FC<{ label?: string; disabled?: boolean }> = ({
                 type="button"
                 onClick={onClick}
                 disabled={disabled || loading}
-                className="flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-[#d9cfc4] bg-white text-base font-semibold text-[#1A0E0E] shadow-sm transition-all hover:bg-[#faf7f3] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                className="mkt-btn mkt-btn--paper h-12 w-full gap-3 text-base disabled:opacity-60"
             >
                 <GoogleMark />
                 {loading ? 'Redirecting to Google…' : label}
             </button>
-            {error && <p className="text-xs text-red-500">{error}</p>}
+            {error && <p className="text-[13px] text-red-700">{error}</p>}
         </div>
     );
 };

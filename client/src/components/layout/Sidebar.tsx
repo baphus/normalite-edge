@@ -183,13 +183,11 @@ const Sidebar: React.FC<SidebarProps> = ({
                     if (isMobile) onClose?.();
                 }}
             >
-                <div className="h-6 w-6 overflow-hidden rounded-sm shrink-0">
-                    <img
-                        src="/NormaliteEdgeLogo.png"
-                        alt="Normalite EDGE logo"
-                        className="h-full w-auto max-w-none object-cover object-left"
-                    />
-                </div>
+                <img
+                    src="/NormaliteEdgeLogo.svg"
+                    alt="Normalite EDGE logo"
+                    className="h-6 w-6 shrink-0"
+                />
                 <span className="text-[13px] font-semibold text-slate-900 dark:text-white tracking-tight truncate">
                     Normalite EDGE
                 </span>

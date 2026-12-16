@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Normalite EDGE — Review like it's your best study hour</title>
+  <meta name="description" content="Timed LET mock exams with written rationales, track-specific study materials, and one review calendar, built for CNU reviewees.">
+  <link rel="icon" type="image/svg+xml" href="assets/NormaliteEdgeLogo.svg">
+  <link rel="stylesheet" href="assets/fonts.css">
+  <style>
+    :root {
+      --board: #17322b;
+      --board-deep: #0f241f;
+      --board-light: #204239;
+      --board-line: rgba(243, 239, 226, 0.2);
+      --chalk: #f3efe2;
+      --chalk-dim: rgba(243, 239, 226, 0.8);
+      --gold: #f2b744;
+      --gold-soft: #f8e2ae;
+      --maroon: #7a1e1e;
+      --maroon-deep: #5e1414;
+      --paper: #f7f1e3;
+      --paper-deep: #ede3cf;
+      --card: #fffdf7;
+      --ink: #1c2b25;
+      --muted: #54635c;
+      --rule-paper: #d7cbb5;
+      --display: 'Bricolage Grotesque', 'Trebuchet MS', sans-serif;
+      --body: 'Atkinson Hyperlegible', 'Segoe UI', Arial, sans-serif;
+      --hand: 'Caveat', 'Segoe Print', cursive;
+      --mono: 'Courier Prime', Consolas, 'Courier New', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      overflow-x: clip;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--body);
+      font-size: 17.5px;
+      line-height: 1.58;
+      -webkit-font-smoothing: antialiased;
+    }
+    img { display: block; max-width: 100%; height: auto; }
+    a { color: inherit; }
+    button { font: inherit; }
+    h1, h2, h3, p, figure, blockquote, ol, ul { margin: 0; }
+    ol, ul { padding: 0; list-style: none; }
+    .wrap { width: min(1240px, calc(100% - 64px)); margin-inline: auto; }
+    .skip-link { position: fixed; left: 16px; top: -90px; z-index: 200; padding: 10px 16px; background: var(--gold); color: var(--board-deep); border: 2px solid var(--board-deep); border-radius: 8px; font-weight: 700; text-decoration: none; }
+    .skip-link:focus { top: 12px; }
+    :focus-visible { outline: 3px solid var(--maroon); outline-offset: 3px; }
+    .topbar :focus-visible, .site-header :focus-visible, .hero :focus-visible, .section-features :focus-visible, .section-faq :focus-visible, .cta :focus-visible, .site-footer :focus-visible { outline-color: var(--gold); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      padding: 12px 22px; border: 2px solid transparent; border-radius: 10px;
+      font-family: var(--display); font-size: 16px; font-weight: 700; line-height: 1.2;
+      text-decoration: none; white-space: nowrap; cursor: pointer;
+      transition: transform 170ms cubic-bezier(.2,.8,.2,1), box-shadow 170ms ease, background-color 170ms ease;
+    }
+    .btn .material-symbols-outlined { font-size: 19px; transition: transform 170ms ease; }
+    .btn:hover .material-symbols-outlined { transform: translateX(3px); }
+    .btn:active { transform: translateY(1px); }
+    .btn-gold { background: var(--gold); color: var(--board-deep); border-color: var(--board-deep); box-shadow: 0 3px 0 var(--maroon); }
+    .btn-gold:hover { background: #ffd066; transform: translateY(-2px); box-shadow: 0 5px 0 var(--maroon); }
+    .btn-sm { padding: 9px 18px; font-size: 15px; border-radius: 8px; }
+    .text-link { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); font-size: 16px; font-weight: 600; color: var(--maroon); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; white-space: nowrap; }
+    .text-link .material-symbols-outlined { font-size: 18px; transition: transform 170ms ease; }
+    .text-link:hover .material-symbols-outlined { transform: translateX(3px); }
+    .link-chalk { color: var(--chalk); text-decoration-color: var(--gold); }
+
+    /* Top bar + header */
+    .topbar { background: var(--maroon); color: #f9eedc; font-family: var(--mono); font-size: 12px; font-weight: 700; }
+    .topbar-inner { display: flex; justify-content: space-between; gap: 20px; padding: 8px 0; }
+    .topbar strong { color: var(--gold); font-weight: 700; }
+
+    .site-header { position: sticky; top: 0; z-index: 60; background: rgba(23, 50, 43, 0.97); border-bottom: 2px solid var(--board-deep); backdrop-filter: blur(10px); }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 26px; min-height: 74px; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; flex-shrink: 0; }
+    .brand img { width: 44px; height: 44px; padding: 4px; object-fit: contain; background: var(--paper); border-radius: 50%; }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.08; }
+    .brand-name { font-family: var(--display); font-size: 20px; font-weight: 800; letter-spacing: -0.035em; color: var(--chalk); }
+    .brand-sub { margin-top: 3px; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--gold); }
+    .desktop-nav { display: flex; align-items: center; gap: 28px; margin-left: auto; }
+    .nav-link { padding: 6px 0; border-bottom: 2px solid transparent; font-family: var(--display); font-size: 15.5px; font-weight: 600; color: var(--chalk); text-decoration: none; white-space: nowrap; transition: color 160ms ease, border-color 160ms ease; }
+    .nav-link:hover { color: var(--gold); border-color: var(--gold); }
+    .header-actions { display: flex; align-items: center; gap: 18px; flex-shrink: 0; }
+    .login-link { font-family: var(--display); font-size: 15.5px; font-weight: 650; color: var(--gold); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; white-space: nowrap; }
+    .login-link:hover { color: var(--chalk); }
+    .menu-btn { display: none; width: 46px; height: 46px; align-items: center; justify-content: center; border: 2px solid var(--gold); border-radius: 50%; background: transparent; color: var(--gold); cursor: pointer; }
+    .menu-btn .material-symbols-outlined { font-size: 24px; }
+
+    /* Hero */
+    .hero {
+      position: relative; overflow: hidden; background-color: var(--board); color: var(--chalk);
+      background-image: radial-gradient(ellipse at 16% 18%, rgba(243, 239, 226, 0.09), transparent 44%), radial-gradient(ellipse at 86% 78%, rgba(242, 183, 68, 0.07), transparent 40%);
+      border-bottom: 2px solid var(--board-deep);
+    }
+    .hero::before { content: ""; position: absolute; left: -60px; bottom: -74px; width: 260px; height: 180px; border: 2px solid rgba(243, 239, 226, 0.09); border-radius: 50%; transform: rotate(-12deg); pointer-events: none; }
+    .hero-inner { position: relative; display: grid; grid-template-columns: 1.02fr 0.98fr; gap: clamp(40px, 5vw, 68px); align-items: center; padding: 50px 0 64px; }
+    .hero-hand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--hand); font-size: clamp(1.55rem, 2vw, 1.8rem); font-weight: 600; line-height: 1.1; color: var(--gold); transform: rotate(-1.2deg); }
+    .hero-hand::before { content: ""; width: 30px; height: 2px; background: var(--gold); border-radius: 2px; }
+    .hero h1 { margin: 14px 0 20px; font-family: var(--display); font-size: clamp(2.95rem, 4.8vw, 4.4rem); font-weight: 800; line-height: 0.98; letter-spacing: -0.052em; color: var(--chalk); }
+    .hero h1 .line { display: block; }
+    .hero h1 .hand-line { display: block; margin-top: 8px; font-family: var(--hand); font-size: 1.2em; font-weight: 700; line-height: 0.86; letter-spacing: 0; color: var(--gold); transform: rotate(-1.4deg); transform-origin: left center; }
+    .hero-deck { max-width: 34rem; font-size: clamp(1.08rem, 1.3vw, 1.2rem); line-height: 1.58; color: var(--chalk-dim); }
+    .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 26px; margin-top: 28px; }
+    .hero-note { display: inline-flex; align-items: center; gap: 8px; margin-top: 22px; padding: 7px 13px; border: 1px solid var(--board-line); border-radius: 999px; font-size: 14px; line-height: 1.35; color: var(--chalk-dim); }
+    .hero-note .material-symbols-outlined { font-size: 18px; color: var(--gold); }
+
+    .stage { position: relative; width: 100%; }
+    .pinned { position: relative; margin: 8px 4px 0; padding: 12px 12px 14px; background: var(--card); border: 2px solid var(--board-deep); border-radius: 6px; box-shadow: 10px 12px 0 rgba(8, 20, 17, 0.34); transform: rotate(-0.9deg); }
+    .pinned::before { content: ""; position: absolute; z-index: 2; top: -17px; left: 50%; width: 118px; height: 28px; background: rgba(242, 183, 68, 0.88); border-left: 1px dashed rgba(28, 43, 37, 0.24); border-right: 1px dashed rgba(28, 43, 37, 0.24); transform: translateX(-50%) rotate(-2deg); }
+    .pinned-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 4px 11px; font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--ink); }
+    .pinned-head span:last-child { padding: 2px 8px; background: var(--gold-soft); border: 1.5px solid var(--ink); border-radius: 999px; font-size: 10.5px; white-space: nowrap; }
+    .pinned img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: left top; border: 1.5px solid var(--ink); border-radius: 3px; }
+    .pinned figcaption { padding: 10px 4px 0; font-size: 14.5px; line-height: 1.42; color: #43524b; }
+    .chalk-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 26px; margin: 24px 4px 0; }
+    .chalk-note { position: relative; padding-left: 25px; font-family: var(--hand); font-size: clamp(1.32rem, 1.65vw, 1.56rem); font-weight: 600; line-height: 1.12; color: var(--chalk); transform: rotate(-0.6deg); }
+    .chalk-note:nth-child(2) { transform: rotate(0.7deg); }
+    .chalk-note::before { content: "→"; position: absolute; left: 0; top: 0; font-family: var(--body); font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--gold); }
+    .chalk-note strong { font-weight: 700; color: var(--gold); }
+
+    /* Supply tray / eligibility */
+    .tray { background: var(--paper-deep); border-bottom: 2px solid var(--ink); }
+    .tray-list { display: grid; grid-template-columns: 1.15fr 0.95fr 0.95fr; }
+    .tray-item { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-left: 1px solid var(--rule-paper); font-family: var(--display); font-size: 15.5px; font-weight: 650; line-height: 1.3; letter-spacing: -0.012em; color: var(--ink); }
+    .tray-item:first-child { padding-left: 0; border-left: 0; }
+    .tray-item:last-child { padding-right: 0; }
+    .tray-icon { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; background: var(--board); color: var(--gold); border-radius: 50%; }
+    .tray-icon .material-symbols-outlined { font-size: 20px; }
+
+    /* Sections */
+    section { scroll-margin-top: 94px; }
+    .section { padding: 86px 0; }
+    .kicker { display: inline-flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--maroon); }
+    .kicker::before { content: ""; width: 22px; height: 2px; background: currentColor; }
+    .kicker-chalk { color: var(--gold); }
+    .hand-sub { display: inline-block; font-family: var(--hand); font-size: clamp(1.4rem, 1.9vw, 1.7rem); font-weight: 600; line-height: 1.15; color: var(--maroon); transform: rotate(-1deg); }
+    .section-title { max-width: 20ch; margin-top: 10px; font-family: var(--display); font-size: clamp(2.1rem, 3.3vw, 2.95rem); font-weight: 800; line-height: 1.02; letter-spacing: -0.045em; color: var(--ink); }
+    .section-intro { max-width: 55ch; margin-top: 13px; font-size: 17.5px; line-height: 1.56; color: var(--muted); }
+
+    /* How it works: index cards */
+    .section-how { background: var(--paper); }
+    .how-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 48px; margin-bottom: 42px; }
+    .how-head .section-title { max-width: 17ch; }
+    .how-hand { flex-shrink: 0; padding-bottom: 6px; text-align: right; }
+    .index-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-items: stretch; }
+    .index-card {
+      position: relative; padding: 25px 24px 27px 62px; border: 1.5px solid var(--ink); border-radius: 5px;
+      background-color: var(--card);
+      background-image: linear-gradient(90deg, transparent 43px, rgba(122, 30, 30, 0.26) 43px, rgba(122, 30, 30, 0.26) 44.5px, transparent 44.5px), repeating-linear-gradient(180deg, transparent 0 31px, rgba(28, 43, 37, 0.055) 31px 32px);
+      box-shadow: 5px 5px 0 var(--board);
+    }
+    .index-num { position: absolute; left: 7px; top: 19px; width: 36px; font-family: var(--hand); font-size: 27px; font-weight: 700; line-height: 1; text-align: center; color: var(--maroon); }
+    .index-card .step-label { display: block; margin-bottom: 9px; font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--maroon); }
+    .index-card h3 { font-family: var(--display); font-size: clamp(1.25rem, 1.65vw, 1.45rem); font-weight: 750; line-height: 1.12; letter-spacing: -0.03em; color: var(--ink); }
+    .index-card p { margin-top: 10px; font-size: 16.5px; line-height: 1.52; color: #48564f; }
+
+    /* Features: chalkboard lessons */
+    .section-features { background: var(--board); color: var(--chalk); border-block: 2px solid var(--board-deep); }
+    .features-head { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 28px 56px; align-items: end; margin-bottom: 40px; }
+    .section-features .section-title { color: var(--chalk); max-width: 16ch; }
+    .section-features .section-intro { margin-top: 0; padding-bottom: 4px; color: var(--chalk-dim); }
+    .lessons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; align-items: stretch; }
+    .lesson { display: flex; flex-direction: column; padding: 18px 18px 22px; background: var(--board-light); border: 1.5px solid var(--board-line); border-radius: 12px; box-shadow: 0 6px 0 rgba(8, 20, 17, 0.28); }
+    .slide-frame { padding: 8px; background: var(--card); border: 1.5px solid var(--board-deep); border-radius: 5px; }
+    .slide-frame img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: left top; border: 1px solid rgba(28, 43, 37, 0.22); border-radius: 2px; }
+    .lesson-tag { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; margin-top: 18px; font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--gold); }
+    .lesson-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+    .lesson h3 { margin-top: 8px; font-family: var(--display); font-size: clamp(1.3rem, 1.75vw, 1.55rem); font-weight: 750; line-height: 1.1; letter-spacing: -0.032em; color: var(--chalk); }
+    .lesson > p { margin-top: 9px; font-size: 16px; line-height: 1.54; color: var(--chalk-dim); }
+    .lesson-points { display: grid; gap: 7px; margin-top: auto; padding-top: 18px; }
+    .lesson-points li { display: flex; align-items: flex-start; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(243, 239, 226, 0.14); font-size: 15px; font-weight: 700; line-height: 1.36; color: var(--chalk); }
+    .lesson-points .material-symbols-outlined { flex-shrink: 0; margin-top: 1px; font-size: 18px; color: var(--gold); font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20; }
+
+    /* Stories: paper notes */
+    .section-notes { background: var(--paper); }
+    .notes-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px 48px; margin-bottom: 24px; }
+    .notes-head .section-title { max-width: 18ch; }
+    .sample-banner { display: flex; align-items: flex-start; gap: 12px; max-width: 900px; margin-bottom: 32px; padding: 14px 18px; background: #fbf1d7; border: 1.5px dashed var(--maroon); border-radius: 10px; }
+    .sample-banner .material-symbols-outlined { flex-shrink: 0; margin-top: 2px; font-size: 21px; color: var(--maroon); }
+    .sample-banner strong { display: block; margin-bottom: 2px; font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--maroon); }
+    .sample-banner p { font-size: 15.5px; line-height: 1.46; color: var(--ink); }
+    .note-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-items: stretch; }
+    .note { display: flex; flex-direction: column; padding: 23px 24px 22px; background: var(--card); border: 1.5px solid var(--ink); border-left: 5px solid var(--maroon); border-radius: 4px; box-shadow: 4px 4px 0 var(--paper-deep); }
+    .note-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: var(--mono); font-size: 11.5px; font-weight: 700; text-transform: uppercase; color: var(--maroon); }
+    .note-meta span:last-child { padding: 2px 8px; background: var(--gold-soft); border: 1px solid var(--ink); border-radius: 999px; font-size: 10px; color: var(--ink); }
+    .note blockquote { position: relative; margin-top: 15px; padding-left: 2px; font-family: var(--display); font-size: clamp(1.12rem, 1.42vw, 1.27rem); font-weight: 560; line-height: 1.4; letter-spacing: -0.016em; color: var(--ink); }
+    .note figcaption { display: flex; align-items: center; gap: 11px; margin-top: auto; padding-top: 22px; }
+    .avatar { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; background: var(--board); color: var(--gold); border-radius: 50%; font-family: var(--body); font-size: 14px; font-weight: 700; }
+    .note-name { font-family: var(--hand); font-size: 25px; font-weight: 700; line-height: 1; color: var(--ink); }
+    .note-track { margin-top: 3px; font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--muted); }
+
+    /* FAQ: chalkboard */
+    .section-faq { background: var(--board); color: var(--chalk); border-top: 2px solid var(--board-deep); }
+    .faq-grid { display: grid; grid-template-columns: 0.72fr 1.28fr; gap: clamp(36px, 6vw, 82px); align-items: start; }
+    .section-faq .section-title { max-width: 11ch; color: var(--chalk); }
+    .section-faq .section-intro { color: var(--chalk-dim); }
+    .faq-side-hand { display: block; width: fit-content; margin-top: 22px; font-family: var(--hand); font-size: 1.55rem; font-weight: 600; line-height: 1.1; color: var(--gold); transform: rotate(-1.2deg); }
+    .faq-side-hand + .faq-more { margin-top: 12px; }
+    .faq-more { display: inline-flex; margin-top: 20px; }
+    .faq-list { border-top: 1px solid rgba(243, 239, 226, 0.45); }
+    .faq-list details { border-bottom: 1px solid var(--board-line); }
+    .faq-list summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 2px; cursor: pointer; list-style: none; font-family: var(--display); font-size: 18px; font-weight: 650; line-height: 1.32; letter-spacing: -0.018em; color: var(--chalk); }
+    .faq-list summary::-webkit-details-marker { display: none; }
+    .faq-list summary:hover { color: var(--gold); }
+    .faq-icon { flex-shrink: 0; font-size: 22px; color: var(--gold); transition: transform 180ms ease; }
+    .faq-list details[open] .faq-icon { transform: rotate(45deg); }
+    .faq-answer { max-width: 62ch; padding: 0 40px 20px 2px; font-size: 16px; line-height: 1.62; color: var(--chalk-dim); }
+
+    /* CTA */
+    .cta { position: relative; overflow: hidden; padding: 76px 0; background: var(--maroon); border-top: 3px solid var(--board-deep); color: var(--chalk); }
+    .cta::before { content: ""; position: absolute; inset: 16px; border: 1.5px dashed rgba(242, 183, 68, 0.36); border-radius: 14px; pointer-events: none; }
+    .cta-inner { position: relative; max-width: 760px; margin-inline: auto; padding: 0 24px; text-align: center; }
+    .cta-hand { display: inline-block; font-family: var(--hand); font-size: clamp(1.65rem, 2.3vw, 2rem); font-weight: 600; line-height: 1.1; color: var(--gold); transform: rotate(-1.3deg); }
+    .cta h2 { margin-top: 8px; font-family: var(--display); font-size: clamp(2.3rem, 4vw, 3.25rem); font-weight: 800; line-height: 1; letter-spacing: -0.048em; color: var(--chalk); }
+    .cta h2 .line { display: block; }
+    .cta p { max-width: 46ch; margin: 14px auto 0; font-size: 18px; line-height: 1.5; color: rgba(249, 240, 224, 0.88); }
+    .cta-actions { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 26px; }
+    .cta-note { font-family: var(--mono); font-size: 12px; font-weight: 700; color: #ffe6a9; text-wrap: balance; }
+
+    /* Footer */
+    .site-footer { padding: 56px 0 24px; background: var(--board-deep); color: #ece8da; }
+    .footer-grid { display: grid; grid-template-columns: 2.1fr 0.8fr 0.8fr 0.9fr; gap: 40px; }
+    .footer-brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; }
+    .footer-logo { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; padding: 5px; background: var(--paper); border-radius: 50%; }
+    .footer-brand-name { font-family: var(--display); font-size: 20px; font-weight: 800; letter-spacing: -0.035em; color: var(--chalk); }
+    .footer-about { max-width: 37ch; margin-top: 15px; font-size: 15px; line-height: 1.6; color: #c8cfc0; }
+    .footer-tagline { margin-top: 14px; font-family: var(--hand); font-size: 1.42rem; font-weight: 600; line-height: 1.1; color: var(--gold); }
+    .footer-col h3 { margin-bottom: 14px; font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--gold); }
+    .footer-col ul { display: grid; gap: 9px; }
+    .footer-col a { font-size: 15px; color: #dedfce; text-decoration: none; }
+    .footer-col a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+    .footer-bottom { display: flex; justify-content: space-between; gap: 10px 30px; flex-wrap: wrap; margin-top: 40px; padding-top: 20px; border-top: 1px solid rgba(243, 239, 226, 0.16); font-family: var(--mono); font-size: 12px; font-weight: 700; color: #b9c2b2; }
+
+    /* Mobile menu dialog */
+    .mobile-menu { position: fixed; inset: 0 0 0 auto; width: min(22rem, 88vw); max-width: none; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; border-left: 2px solid var(--board-deep); background: var(--board); color: var(--chalk); }
+    .mobile-menu::backdrop { background: rgba(8, 20, 17, 0.66); }
+    .mobile-menu[open] { display: flex; flex-direction: column; }
+    .mobile-head { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding: 0 20px 0 24px; border-bottom: 1px solid var(--board-line); }
+    .mobile-title { font-family: var(--display); font-size: 21px; font-weight: 800; letter-spacing: -0.03em; color: var(--chalk); }
+    .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--gold); border-radius: 50%; background: transparent; color: var(--gold); cursor: pointer; }
+    .mobile-nav { display: flex; flex-direction: column; padding: 12px 24px 28px; }
+    .mobile-nav > a { padding: 13px 4px; border-bottom: 1px solid var(--board-line); font-family: var(--display); font-size: 21px; font-weight: 700; letter-spacing: -0.025em; text-decoration: none; color: var(--chalk); }
+    .mobile-nav > a:hover { color: var(--gold); }
+    .mobile-actions { display: grid; gap: 14px; margin-top: 22px; }
+    .mobile-actions .btn { width: 100%; }
+    .mobile-login { padding: 12px 0; font-family: var(--display); font-size: 16px; font-weight: 650; text-align: center; color: var(--gold); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+
+    @media (max-width: 1100px) {
+      .desktop-nav, .header-actions { display: none; }
+      .menu-btn { display: inline-flex; }
+      .hero-inner { gap: 40px; }
+      .how-head { align-items: flex-start; }
+    }
+    @media (max-width: 940px) {
+      .wrap { width: min(100% - 40px, 740px); }
+      .hero-inner { grid-template-columns: 1fr; gap: 40px; padding: 40px 0 56px; }
+      .hero h1 { max-width: 12ch; }
+      .stage { width: min(100%, 580px); margin-inline: auto; }
+      .tray-list { grid-template-columns: 1fr; }
+      .tray-item, .tray-item:first-child, .tray-item:last-child { padding: 13px 0; border-left: 0; }
+      .tray-item + .tray-item { border-top: 1px solid var(--rule-paper); }
+      .how-head { flex-direction: column; gap: 12px; }
+      .how-hand { text-align: left; padding-bottom: 0; }
+      .index-cards { grid-template-columns: 1fr; gap: 20px; max-width: 620px; }
+      .features-head { grid-template-columns: 1fr; gap: 12px; align-items: start; }
+      .lessons { grid-template-columns: 1fr; gap: 22px; max-width: 620px; }
+      .notes-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+      .note-grid { grid-template-columns: 1fr; max-width: 620px; }
+      .faq-grid { grid-template-columns: 1fr; gap: 24px; }
+      .faq-grid .section-title { max-width: 15ch; }
+      .footer-grid { grid-template-columns: 1fr 1fr; }
+      .footer-grid > :first-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 640px) {
+      body { font-size: 16.5px; }
+      .wrap { width: calc(100% - 36px); }
+      .topbar { font-size: 11px; }
+      .topbar-inner { justify-content: center; text-align: center; }
+      .topbar-inner p:last-child { display: none; }
+      .header-inner { min-height: 66px; }
+      .brand img { width: 38px; height: 38px; padding: 3px; }
+      .brand-name { font-size: 19px; }
+      .brand-sub { font-size: 10px; }
+      .hero-inner { padding: 32px 0 48px; gap: 34px; }
+      .hero h1 { font-size: clamp(2.6rem, 12.4vw, 3.5rem); margin: 12px 0 17px; }
+      .hero-actions { align-items: flex-start; flex-direction: column; gap: 18px; }
+      .hero-note { align-items: flex-start; border-radius: 12px; font-size: 13.5px; }
+      .pinned { margin: 6px 0 0; padding: 10px 10px 12px; transform: none; box-shadow: 6px 8px 0 rgba(8, 20, 17, 0.34); }
+      .pinned-head { font-size: 10px; gap: 6px; padding: 3px 3px 9px; }
+      .pinned-head span:last-child { font-size: 9px; padding: 2px 6px; }
+      .pinned figcaption { padding: 9px 3px 0; font-size: 13.5px; }
+      .chalk-notes { grid-template-columns: 1fr; gap: 12px; margin-top: 22px; }
+      .chalk-note { font-size: 1.42rem; }
+      .section { padding: 62px 0; }
+      .section-title { font-size: clamp(1.9rem, 8.7vw, 2.4rem); }
+      .section-intro { font-size: 16.5px; }
+      .index-cards { gap: 18px; }
+      .index-card { padding: 22px 19px 24px 56px; }
+      .index-card p { font-size: 16px; }
+      .features-head { margin-bottom: 30px; }
+      .lesson { padding: 16px 16px 20px; }
+      .notes-head { margin-bottom: 20px; }
+      .sample-banner { padding: 13px 14px; }
+      .note { padding: 20px 19px 20px; }
+      .faq-list summary { padding: 16px 2px; font-size: 17px; }
+      .faq-answer { padding: 0 30px 17px 2px; font-size: 15.5px; }
+      .cta { padding: 58px 0; }
+      .cta::before { inset: 9px; }
+      .cta-inner { padding: 0 18px; }
+      .footer-grid { grid-template-columns: 1fr; gap: 28px; }
+      .footer-bottom { flex-direction: column; gap: 6px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="topbar">
+    <div class="wrap topbar-inner">
+      <p><strong>Study Hall</strong> · Cebu Normal University · LET Review</p>
+      <p>For @cnu.edu.ph accounts</p>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="iteration-4-study-hall.html" aria-label="Normalite EDGE home">
+        <img src="assets/NormaliteEdgeLogo.svg" alt="" width="44" height="44">
+        <span class="brand-text">
+          <span class="brand-name">Normalite EDGE</span>
+          <span class="brand-sub">Study Hall</span>
+        </span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Primary">
+        <a class="nav-link" href="#how">How it works</a>
+        <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="#faq">FAQ</a>
+        <a class="nav-link" href="/about">About</a>
+        <a class="nav-link" href="/contact">Contact</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="login-link" href="/login">Log in</a>
+        <a class="btn btn-gold btn-sm" href="/register">Create account</a>
+      </div>
+
+      <button class="menu-btn" type="button" data-menu-open aria-label="Open menu" aria-haspopup="dialog">
+        <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero: chalkboard + pinned mock -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="hero-hand">The study hall is open</p>
+          <h1 id="hero-title">
+            <span class="line">Review like it's</span>
+            <span class="line">your best</span>
+            <span class="hand-line">study hour.</span>
+          </h1>
+          <p class="hero-deck">Timed mock exams with written rationales, reviewers matched to your track, and every deadline on one calendar.</p>
+          <div class="hero-actions">
+            <a class="btn btn-gold" href="/register">Create account <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+            <a class="text-link link-chalk" href="/login">Log in <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+          </div>
+          <p class="hero-note"><span class="material-symbols-outlined" aria-hidden="true">school</span> For CNU reviewees with an @cnu.edu.ph Google account</p>
+        </div>
+
+        <div class="stage">
+          <figure class="pinned">
+            <div class="pinned-head">
+              <span>Normalite EDGE · Mock Exam 1</span>
+              <span>On the clock</span>
+            </div>
+            <img src="assets/exam.png" width="2265" height="1344" fetchpriority="high" alt="A Normalite EDGE mock exam question with four answer choices and a Next button.">
+            <figcaption>One question at a time. A written rationale follows every answer.</figcaption>
+          </figure>
+          <div class="chalk-notes" aria-label="Two things to remember">
+            <p class="chalk-note">Every item comes with a <strong>written rationale.</strong></p>
+            <p class="chalk-note">Autosave is on — <strong>step away anytime.</strong></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supply tray / eligibility -->
+    <section class="tray" aria-label="Eligibility and coverage">
+      <ul class="wrap tray-list">
+        <li class="tray-item"><span class="tray-icon"><span class="material-symbols-outlined" aria-hidden="true">school</span></span>For @cnu.edu.ph Google accounts</li>
+        <li class="tray-item"><span class="tray-icon"><span class="material-symbols-outlined" aria-hidden="true">key</span></span>No new password to remember</li>
+        <li class="tray-item"><span class="tray-icon"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span></span>Gen Ed · Prof Ed · Majorship</li>
+      </ul>
+    </section>
+
+    <!-- How it works: index cards -->
+    <section class="section section-how" id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="how-head">
+          <div>
+            <p class="kicker">The routine</p>
+            <h2 class="section-title" id="how-title">Three steps before class starts.</h2>
+            <p class="section-intro">Setup stays short. Your CNU Google account is the only way in, and your track shapes everything you see after that.</p>
+          </div>
+          <p class="how-hand hand-sub">You only set this up once.</p>
+        </div>
+
+        <ol class="index-cards">
+          <li class="index-card">
+            <span class="index-num" aria-hidden="true">01</span>
+            <span class="step-label">Step 01</span>
+            <h3>Sign in with Google</h3>
+            <p>Use your @cnu.edu.ph account. No new password to create or remember.</p>
+          </li>
+          <li class="index-card">
+            <span class="index-num" aria-hidden="true">02</span>
+            <span class="step-label">Step 02</span>
+            <h3>Pick your review track</h3>
+            <p>Tell us your program track, campus, year, and section so the material fits you.</p>
+          </li>
+          <li class="index-card">
+            <span class="index-num" aria-hidden="true">03</span>
+            <span class="step-label">Step 03</span>
+            <h3>Start reviewing</h3>
+            <p>Open your track materials, sit timed mocks, and watch your scores sharpen each week.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Features: board lessons -->
+    <section class="section section-features" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="features-head">
+          <div>
+            <p class="kicker kicker-chalk">Lesson plan · Three core tools</p>
+            <h2 class="section-title" id="features-title">What you'll use every week.</h2>
+          </div>
+          <p class="section-intro">Three parts of the platform, built around one loop: study, sit a mock, see where to improve.</p>
+        </div>
+
+        <div class="lessons">
+          <article class="lesson" aria-labelledby="lesson-1">
+            <div class="slide-frame">
+              <img src="assets/exam.png" width="2265" height="1344" loading="lazy" alt="The Normalite EDGE timed mock exam screen, showing a multiple-choice item and navigation controls.">
+            </div>
+            <p class="lesson-tag">Timed mock exams</p>
+            <h3 id="lesson-1">Practice under the same clock.</h3>
+            <p>Full-length mocks, timed like the real thing. Every item carries a written rationale, so you learn why an answer is right, not just which one. Step away anytime and your attempt is waiting when you return.</p>
+            <ul class="lesson-points">
+              <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Autosave and resume on any attempt</li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>A written rationale for every item</li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Gen Ed, Prof Ed, and majorship coverage</li>
+            </ul>
+          </article>
+
+          <article class="lesson" aria-labelledby="lesson-2">
+            <div class="slide-frame">
+              <img src="assets/calendar.png" width="2265" height="1344" loading="lazy" alt="The Normalite EDGE review calendar showing a monthly grid and a Weekly Review Session timeline entry.">
+            </div>
+            <p class="lesson-tag">One calendar</p>
+            <h3 id="lesson-2">Nothing slips past you.</h3>
+            <p>Mock-exam windows, Zoom conferences, and study milestones sit side by side in one view. Plan your week around what's actually coming up.</p>
+            <ul class="lesson-points">
+              <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Conferences and exam windows in one place</li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Study milestones you can see coming</li>
+            </ul>
+          </article>
+
+          <article class="lesson" aria-labelledby="lesson-3">
+            <div class="slide-frame">
+              <img src="assets/study.png" width="661" height="371" loading="lazy" alt="A collage of Normalite EDGE screens showing exam results, a conference schedule, and a mock exam question.">
+            </div>
+            <p class="lesson-tag">Materials, conferences &amp; results</p>
+            <h3 id="lesson-3">Know where your next hour goes.</h3>
+            <p>Study materials matched to your program track, conferences you can join in a click, and score analytics that point to where to spend your next study hour.</p>
+            <ul class="lesson-points">
+              <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Track-specific study decks</li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Join conferences without leaving the app</li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Score breakdowns by subject area</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stories: paper notes -->
+    <section class="section section-notes" id="stories" aria-labelledby="stories-title">
+      <div class="wrap">
+        <div class="notes-head">
+          <div>
+            <p class="kicker">Illustrative notes</p>
+            <h2 class="section-title" id="stories-title">What a review week can look like.</h2>
+          </div>
+          <p class="hand-sub">A peek at how it could feel.</p>
+        </div>
+
+        <div class="sample-banner" role="note" aria-label="Sample content notice">
+          <span class="material-symbols-outlined" aria-hidden="true">info</span>
+          <div>
+            <strong>Sample content</strong>
+            <p>These quotes are illustrative placeholders, not real reviewees. We'll replace them with genuine stories once reviewees choose to share them.</p>
+          </div>
+        </div>
+
+        <div class="note-grid">
+          <figure class="note">
+            <div class="note-meta"><span>Note 01</span><span>Sample</span></div>
+            <blockquote>“The timed mocks made the real exam feel familiar. On test day, only the content worried me.”</blockquote>
+            <figcaption>
+              <span class="avatar" aria-hidden="true">MS</span>
+              <div>
+                <p class="note-name">Maria Santos</p>
+                <p class="note-track">BSED – English · sample</p>
+              </div>
+            </figcaption>
+          </figure>
+          <figure class="note">
+            <div class="note-meta"><span>Note 02</span><span>Sample</span></div>
+            <blockquote>“Having the rationale under each item is what made it stick. I reviewed Gen Ed decks on my commute.”</blockquote>
+            <figcaption>
+              <span class="avatar" aria-hidden="true">JD</span>
+              <div>
+                <p class="note-name">Juan Dela Cruz</p>
+                <p class="note-track">BSED – Mathematics · sample</p>
+              </div>
+            </figcaption>
+          </figure>
+          <figure class="note">
+            <div class="note-meta"><span>Note 03</span><span>Sample</span></div>
+            <blockquote>“The score breakdown showed me Prof Ed was my weak spot. I spent my next two weeks there.”</blockquote>
+            <figcaption>
+              <span class="avatar" aria-hidden="true">AR</span>
+              <div>
+                <p class="note-name">Anna Reyes</p>
+                <p class="note-track">BEED – Generalist · sample</p>
+              </div>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ: chalkboard -->
+    <section class="section section-faq" id="faq" aria-labelledby="faq-title">
+      <div class="wrap faq-grid">
+        <div>
+          <p class="kicker kicker-chalk">Questions</p>
+          <h2 class="section-title" id="faq-title">Questions, answered.</h2>
+          <p class="section-intro">What reviewees usually ask before their first mock exam.</p>
+          <p class="faq-side-hand">Still curious? The full FAQ has you covered.</p>
+          <a class="text-link link-chalk faq-more" href="/faq">Read all FAQs <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+        </div>
+        <div class="faq-list">
+          <details open>
+            <summary><span>Who can use Normalite EDGE?</span><span class="material-symbols-outlined faq-icon" aria-hidden="true">add</span></summary>
+            <p class="faq-answer">Reviewees of Cebu Normal University with an @cnu.edu.ph Google account. Sign in with Google; there is no separate password to create.</p>
+          </details>
+          <details>
+            <summary><span>Will it cover my program track?</span><span class="material-symbols-outlined faq-icon" aria-hidden="true">add</span></summary>
+            <p class="faq-answer">Yes. Tell us your program track, campus, year, and section when you set up your profile, and your materials are scoped to your track across Gen Ed, Prof Ed, and your majorship.</p>
+          </details>
+          <details>
+            <summary><span>What happens if I step away from a mock?</span><span class="material-symbols-outlined faq-icon" aria-hidden="true">add</span></summary>
+            <p class="faq-answer">Attempts autosave as you work, so you can pick up where you left off. Timed mocks follow their countdown and submit automatically when time runs out.</p>
+          </details>
+          <details>
+            <summary><span>Where can I see my progress?</span><span class="material-symbols-outlined faq-icon" aria-hidden="true">add</span></summary>
+            <p class="faq-answer">Your results and score breakdowns show how you did by subject area, so you can see which topics deserve your next study block.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta" aria-labelledby="cta-title">
+      <div class="wrap cta-inner">
+        <p class="cta-hand">Class is in session.</p>
+        <h2 id="cta-title"><span class="line">Your CNU account</span> <span class="line">is your way in.</span></h2>
+        <p>Sign in with your @cnu.edu.ph Google account and start your LET review in under a minute.</p>
+        <div class="cta-actions">
+          <a class="btn btn-gold" href="/register">Create account <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+          <span class="cta-note">For @cnu.edu.ph accounts · Sign in with Google</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="footer-brand" href="iteration-4-study-hall.html">
+            <span class="footer-logo"><img src="assets/NormaliteEdgeLogo.svg" alt="" width="32" height="32"></span>
+            <span class="footer-brand-name">Normalite EDGE</span>
+          </a>
+          <p class="footer-about">A Licensure Examination for Teachers review platform built for the reviewees of Cebu Normal University. Study, take mock exams, and track your readiness in one place.</p>
+          <p class="footer-tagline">Everyday Digital Guide to Excellence</p>
+        </div>
+        <nav class="footer-col" aria-label="Platform">
+          <h3>Platform</h3>
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="/login">Log in</a></li>
+            <li><a href="/register">Create account</a></li>
+          </ul>
+        </nav>
+        <nav class="footer-col" aria-label="Company">
+          <h3>Company</h3>
+          <ul>
+            <li><a href="/about">About</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/contact">Contact</a></li>
+          </ul>
+        </nav>
+        <nav class="footer-col" aria-label="Legal">
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/privacy">Privacy Policy</a></li>
+            <li><a href="/terms">Terms &amp; Conditions</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 Cebu Normal University · Normalite EDGE. All rights reserved.</p>
+        <p>Osmeña Blvd, Cebu City 6000, Philippines</p>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="mobile-menu" id="mobile-menu" aria-labelledby="mobile-menu-title" closedby="any">
+    <div class="mobile-head">
+      <span class="mobile-title" id="mobile-menu-title">Menu</span>
+      <form method="dialog">
+        <button class="icon-btn" aria-label="Close menu"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      </form>
+    </div>
+    <nav class="mobile-nav" aria-label="Mobile">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+      <a href="/about">About</a>
+      <a href="/contact">Contact</a>
+      <div class="mobile-actions">
+        <a class="btn btn-gold" href="/register">Create account</a>
+        <a class="mobile-login" href="/login">Log in</a>
+      </div>
+    </nav>
+  </dialog>
+
+  <script>
+    (() => {
+      const menu = document.getElementById('mobile-menu');
+      if (!menu) return;
+      document.querySelectorAll('[data-menu-open]').forEach((button) => {
+        button.addEventListener('click', () => menu.showModal());
+      });
+      menu.addEventListener('click', (event) => {
+        if (event.target === menu) menu.close();
+      });
+      menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => menu.close()));
+    })();
+  </script>
+</body>
+</html>

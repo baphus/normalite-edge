@@ -41,13 +41,22 @@
   background-image: radial-gradient(circle at center, rgba(242, 183, 68, 0.07) 1.6px, transparent 1.8px);
 }
 
+/* Notebook dot-grid behind the landing hero, fading out before the wave. */
+.hero-grid {
+  background-image: radial-gradient(circle at center, rgba(122, 30, 30, 0.16) 1.2px, transparent 1.4px);
+  background-size: 24px 24px;
+  background-position: -12px -12px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+}
+
 /* Answer-sheet texture for use on the maroon brand panel (light dots). */
 .answer-grid-invert {
   background-image: radial-gradient(circle at center, rgba(255, 255, 255, 0.08) 1.6px, transparent 1.8px);
   background-size: 26px 26px;
 }
 
-/* The "shaded answer" highlight applied to a single hero word — a gold
+/* The "shaded answer" highlight applied to a single hero word Ã¢â‚¬â€ a gold
    highlighter stroke behind the text (no negative z-index, so it never
    drops behind a section background). */
 .marked-answer {
@@ -67,7 +76,183 @@
   -webkit-box-decoration-break: clone;
 }
 
-/* ── Apple-style modal animations ────────────────────────────────────── */
+/* Gold marker stroke behind the hero word (approved landing redesign). */
+.hero-mark {
+  position: relative;
+  display: inline-block;
+  z-index: 0;
+}
+
+.hero-mark-strip {
+  position: absolute;
+  z-index: -1;
+  inset: 10% -5% 6% -5%;
+  background: #f2b744;
+  border-radius: 4px;
+  transform: rotate(-1.2deg);
+  transform-origin: left center;
+}
+
+/* Hero headline writing sequence: words stay clipped until the pen traces
+   them; reduced-motion users never get the armed class. */
+.hero-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.hero-title--armed .hero-word {
+  clip-path: inset(-0.35em 100% -0.35em 0);
+  text-shadow: 0 0 2.5px rgba(90, 16, 16, 0.32);
+}
+
+.hero-title--armed .hero-mark-strip {
+  transform: rotate(-1.2deg) scaleX(0);
+}
+
+.hero-pen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform;
+}
+
+.hero-pen__body {
+  position: absolute;
+  left: -12px;
+  bottom: 0;
+  width: 24px;
+  height: 84px;
+  transform-origin: 12px 84px;
+  transform: rotate(28deg);
+  filter: drop-shadow(0 4px 5px rgba(26, 14, 14, 0.22));
+  animation: hero-pen-hover 900ms ease-in-out infinite alternate;
+}
+
+@keyframes hero-pen-hover {
+  from {
+    transform: rotate(28deg) translateY(0);
+  }
+  to {
+    transform: rotate(26.5deg) translateY(-2px);
+  }
+}
+
+/* Wet ink at the nib: a soft pool plus a short smear trailing the stroke. */
+.hero-pen__ink {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 52px;
+  height: 16px;
+  transform: translate(-100%, -50%);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 18% 36%, rgba(90, 16, 16, 0.5) 0 1px, transparent 2.1px),
+    radial-gradient(circle at 36% 66%, rgba(90, 16, 16, 0.4) 0 0.9px, transparent 1.9px),
+    radial-gradient(circle at 56% 42%, rgba(90, 16, 16, 0.34) 0 1px, transparent 2px),
+    radial-gradient(
+      ellipse 7px 4px at 96% 50%,
+      rgba(90, 16, 16, 0.85) 0%,
+      rgba(90, 16, 16, 0.3) 58%,
+      transparent 100%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 4%,
+      rgba(90, 16, 16, 0.12) 45%,
+      rgba(90, 16, 16, 0.58) 95%,
+      transparent 100%
+    );
+  filter: blur(0.55px);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.hero-pen__ink::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -0.5px;
+  border-radius: 50%;
+  background: rgba(90, 16, 16, 0.72);
+  filter: blur(0.2px);
+}
+/* Marketing buttons: press feedback on every pointer, hover lift only where hover exists. */
+.mkt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #7a1e1e;
+  border-radius: 10px;
+  background: #7a1e1e;
+  color: #fff;
+  font-family: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.mkt-btn--ghost {
+  background: transparent;
+  color: #7a1e1e;
+}
+
+.mkt-btn--paper {
+  background: #fff;
+  color: #1a0e0e;
+  border-color: #d9cfc4;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mkt-btn:hover {
+    background: #5a1010;
+    border-color: #5a1010;
+    transform: translateY(-1px);
+  }
+
+  .mkt-btn--ghost:hover {
+    background: #7a1e1e;
+    border-color: #7a1e1e;
+    color: #fff;
+  }
+
+  .mkt-btn--paper:hover {
+    background: #fbf7f1;
+    border-color: #c9b8a8;
+    color: #1a0e0e;
+  }
+}
+
+.mkt-btn:active {
+  transform: scale(0.97);
+}
+
+.mkt-btn:focus-visible,
+.mkt-focus:focus-visible {
+  outline: 3px solid #7a1e1e;
+  outline-offset: 3px;
+}
+
+.mkt-focus-dark:focus-visible {
+  outline: 3px solid #f2b744;
+  outline-offset: 3px;
+}
+
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Apple-style modal animations Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
 
 /* Center dialog: spring-like scale-up from 0.95 + fade (Apple HIG: 100% damping, no overshoot) */
 @keyframes dialog-in {
@@ -148,7 +333,7 @@
 }
 
 /* User-driven reduced motion: applied to <html> by MotionProvider when the
-   Settings → Preferences "Reduced motion" option is set to On (or the system
+   Settings Ã¢â€ â€™ Preferences "Reduced motion" option is set to On (or the system
    preference is active and the option is "Follow system"). */
 .reduce-motion *,
 .reduce-motion *::before,

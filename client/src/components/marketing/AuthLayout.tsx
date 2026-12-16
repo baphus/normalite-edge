@@ -1,17 +1,18 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BubbleMark } from '@/components/marketing/Primitives';
+import { ArrowLeft, Check } from 'lucide-react';
 
 const TRUST_POINTS = [
-    'Exclusive to @cnu.edu.ph accounts',
-    'Secure Google sign-in — no extra password',
-    'Timed mock exams with rationalizations',
+    'Sign in with your @cnu.edu.ph Google account',
+    'Timed mock exams with a written rationale',
+    'Study decks, results, and deadlines in one place',
 ];
 
+const WRAP = 'mx-auto w-full max-w-[1228px] px-[18px] min-[560px]:px-6';
+
 /**
- * Split-screen shell for the auth pages: a maroon brand panel (with the
- * answer-sheet motif) beside a paper form panel. The brand panel is hidden on
- * small screens, where a compact wordmark appears above the form instead.
+ * Shared shell for the auth pages: a branded split card on a notebook dot
+ * grid that carries the landing page's editorial field-guide language.
  */
 const AuthLayout: React.FC<{
     title: string;
@@ -20,75 +21,104 @@ const AuthLayout: React.FC<{
     footer: React.ReactNode;
     wide?: boolean;
 }> = ({ title, subtitle, children, footer, wide }) => (
-    <div className="flex min-h-screen bg-[#F7F4EE] font-lexend text-[#1A0E0E]">
-        {/* Brand panel */}
-        <aside className="answer-grid-invert relative hidden w-[44%] max-w-[560px] flex-col justify-between bg-primary p-12 text-white lg:flex">
-            <Link to="/" className="flex items-center gap-3">
-                <div className="h-11 w-11 overflow-hidden rounded-sm bg-white/10">
-                    <img
-                        src="/NormaliteEdgeLogo.png"
-                        alt="Normalite EDGE logo"
-                        className="h-full w-auto max-w-none object-cover object-left"
-                    />
-                </div>
-                <div className="flex flex-col leading-tight">
-                    <span className="font-serif text-xl font-semibold tracking-tight">Normalite EDGE</span>
-                    <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-secondary/90">
-                        Everyday Digital Guide to Excellence
-                    </span>
-                </div>
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#F7F4EE] font-lexend leading-[1.6] text-[#1A0E0E] antialiased">
+        <div aria-hidden="true" className="hero-grid pointer-events-none absolute inset-0" />
+
+        <header
+            className={`relative z-10 ${WRAP} flex min-h-16 items-center justify-between gap-4 py-4 min-[560px]:min-h-[84px] min-[560px]:py-5`}
+        >
+            <Link
+                to="/"
+                aria-label="Normalite EDGE home"
+                className="mkt-focus inline-flex items-center gap-2.5"
+            >
+                <img
+                    src="/NormaliteEdgeLogo.svg"
+                    alt=""
+                    width={38}
+                    height={38}
+                    className="size-[32px] min-[560px]:size-[38px]"
+                />
+                <span className="whitespace-nowrap font-serif text-[16px] font-semibold tracking-[-0.015em] text-[#1a0e0e] min-[560px]:text-[20px]">
+                    Normalite EDGE
+                </span>
             </Link>
+            <Link
+                to="/"
+                className="mkt-focus inline-flex items-center gap-1.5 rounded-md text-[14px] font-medium text-[#6b5750] underline-offset-4 transition-colors duration-150 hover:text-[#7a1e1e] hover:underline"
+            >
+                <ArrowLeft size={16} aria-hidden="true" />
+                Back to home
+            </Link>
+        </header>
 
-            <div className="max-w-sm">
-                <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-secondary">
-                    LET Review · Cebu Normal University
-                </p>
-                <h2 className="mt-4 font-serif text-4xl font-semibold leading-[1.1]">
-                    Prepare for the LET, one mock at a time.
-                </h2>
-                <ul className="mt-8 flex flex-col gap-3.5">
-                    {TRUST_POINTS.map((point) => (
-                        <li key={point} className="flex items-start gap-3 text-[15px] text-white/90">
-                            <BubbleMark className="border-white/30" />
-                            <span>{point}</span>
-                        </li>
-                    ))}
-                </ul>
-            </div>
+        <main className="relative z-10 flex flex-1 flex-col items-center px-[18px] pb-8 pt-2 min-[560px]:px-6 min-[560px]:pb-12 min-[560px]:pt-4">
+            <div
+                className={`mx-auto grid w-full overflow-hidden rounded-[22px] border border-[#e6ddd3] bg-white shadow-[0_36px_80px_-48px_rgba(58,39,39,0.45),0_10px_28px_-22px_rgba(58,39,39,0.28)] ${
+                    wide
+                        ? 'max-w-[1180px] lg:grid-cols-[minmax(0,1fr)_340px]'
+                        : 'max-w-[1080px] lg:grid-cols-[minmax(0,1fr)_420px]'
+                }`}
+            >
+                <div className="flex flex-col justify-center px-[22px] py-9 min-[560px]:px-10 min-[560px]:py-12 lg:px-[clamp(40px,5vw,64px)]">
+                    <div className={`mx-auto w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'}`}>
+                        <h1 className="text-balance font-serif text-[clamp(2rem,3.4vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-[#1a0e0e]">
+                            {title}
+                        </h1>
+                        <p className="mt-3 text-[15px] leading-[1.6] text-[#6b5750]">{subtitle}</p>
 
-            <p className="font-mono text-[11px] tracking-wide text-white/70">
-                © 2026 Cebu Normal University · Normalite EDGE
-            </p>
-        </aside>
+                        <div className="mt-7">{children}</div>
 
-        {/* Form panel */}
-        <main className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10 md:px-12">
-            <div className={`w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'}`}>
-                {/* Mobile wordmark (brand panel is hidden below lg) */}
-                <Link to="/" className="mb-8 flex items-center gap-2.5 lg:hidden">
-                    <div className="h-9 w-9 overflow-hidden rounded-sm">
-                        <img
-                            src="/NormaliteEdgeLogo.png"
-                            alt="Normalite EDGE logo"
-                            className="h-full w-auto max-w-none object-cover object-left"
-                        />
+                        <div className="mt-8 border-t border-[#e6ddd3] pt-6 text-center text-sm text-[#6b5750]">
+                            {footer}
+                        </div>
                     </div>
-                    <span className="font-serif text-lg font-semibold text-primary">Normalite EDGE</span>
-                </Link>
-
-                <div className="mb-8">
-                    <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#1A0E0E] md:text-4xl">
-                        {title}
-                    </h1>
-                    <p className="mt-2 text-[15px] leading-relaxed text-[#6B5B5B]">{subtitle}</p>
                 </div>
 
-                {children}
-
-                <div className="mt-8 border-t border-[#e6ddd3] pt-6 text-center text-sm text-[#6B5B5B]">
-                    {footer}
-                </div>
+                <aside className="answer-grid-invert relative hidden flex-col justify-between overflow-hidden bg-[#5a1010] p-10 text-white lg:flex">
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[#7a1e1e]"
+                    />
+                    <div className="relative">
+                        <span aria-hidden="true" className="block h-1 w-10 rounded-full bg-[#f2b744]" />
+                        <h2 className="mt-6 text-balance font-serif text-[clamp(2rem,2.8vw,2.6rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-[#fdf5ee]">
+                            Excellence, one review day at a time.
+                        </h2>
+                        <ul className="mt-8 grid gap-4">
+                            {TRUST_POINTS.map((point) => (
+                                <li
+                                    key={point}
+                                    className="flex items-start gap-3 text-[15px] leading-[1.5] text-[#f4e3d9]"
+                                >
+                                    <Check
+                                        size={18}
+                                        aria-hidden="true"
+                                        className="mt-0.5 shrink-0 text-[#f2b744]"
+                                    />
+                                    <span>{point}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                    <div className="relative flex items-center gap-2.5">
+                        <img
+                            src="/NormaliteEdgeLogo.svg"
+                            alt=""
+                            width={32}
+                            height={32}
+                            className="size-8 rounded-full bg-[#f7f4ee] p-1"
+                        />
+                        <span className="font-serif text-[15px] font-semibold text-[#fbf7f1]">
+                            Normalite EDGE
+                        </span>
+                    </div>
+                </aside>
             </div>
+
+            <p className="mt-6 text-center font-mono text-[11px] uppercase tracking-[0.16em] text-[#6b5750]">
+                © 2026 Cebu Normal University
+            </p>
         </main>
     </div>
 );
