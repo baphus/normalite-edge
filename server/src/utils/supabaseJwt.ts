@@ -63,10 +63,8 @@ const asString = (value: unknown): string | null =>
 export async function verifySupabaseAccessToken(token: string): Promise<SupabaseIdentity> {
     let claims: Record<string, unknown>;
 
-    const jwks = getJwks();
-
     try {
-        const { payload } = await jwtVerify(token, jwks, {
+        const { payload } = await jwtVerify(token, getJwks(), {
             issuer: env.SUPABASE_JWT_ISSUER,
             audience: 'authenticated',
         });
