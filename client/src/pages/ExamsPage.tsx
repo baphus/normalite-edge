@@ -162,7 +162,7 @@ function ExamCard({
     );
 
     // Right-side status text
-    let statusText = '';
+    let statusText: string;
     if (segment === 'upcoming') {
         statusText = startDateLabel(exam);
     } else if (segment === 'active') {

@@ -420,7 +420,7 @@ const UserManagementPage: React.FC = () => {
     const sortedUsers = useMemo(() => {
         const copy = [...filteredUsers];
         copy.sort((first, second) => {
-            let value = 0;
+            let value: number;
             if (sortBy === 'name') {
                 value = first.name.localeCompare(second.name);
             } else if (sortBy === 'program') {

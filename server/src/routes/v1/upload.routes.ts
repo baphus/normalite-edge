@@ -1,5 +1,5 @@
 import { Router, Request } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { uploadController } from '../../controllers/upload.controller';
 import { authenticate, requireRegistrationSession } from '../../middleware/authenticate';
 import { validate } from '../../middleware/validate';

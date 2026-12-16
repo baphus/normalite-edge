@@ -500,7 +500,7 @@ const TakeExamPage: React.FC = () => {
 
     useEffect(() => {
         if (!startedKey) return;
-        let hasStarted = false;
+        let hasStarted: boolean;
         try {
             hasStarted = localStorage.getItem(startedKey) === '1';
         } catch {
