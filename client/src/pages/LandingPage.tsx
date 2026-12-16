@@ -342,14 +342,14 @@ const HeroTitle: React.FC = () => {
 
                 const titleRect = title.getBoundingClientRect();
                 const rects = words.map((word) => word.getBoundingClientRect());
-                const LEAD = 240;
+                const LEAD = 140;
                 const timings: { start: number; end: number; x0: number; x1: number; y: number }[] =
                     [];
                 let cursor = LEAD;
 
                 rects.forEach((rect, index) => {
                     const duration = Math.round(
-                        Math.max(320, Math.min(820, 250 + rect.width * 0.95)),
+                        Math.max(170, Math.min(430, 130 + rect.width * 0.5)),
                     );
                     timings.push({
                         start: cursor,
@@ -360,7 +360,7 @@ const HeroTitle: React.FC = () => {
                     });
                     if (index < rects.length - 1) {
                         const lineChanged = Math.abs(rects[index + 1].top - rect.top) > 4;
-                        cursor += duration + (lineChanged ? 160 : 90);
+                        cursor += duration + (lineChanged ? 100 : 50);
                     } else {
                         cursor += duration;
                     }
@@ -442,6 +442,10 @@ const HeroTitle: React.FC = () => {
                     },
                 );
 
+                // The highlighter sweeps across once "Excellence" is written —
+                // while the pen is still working through the rest of the line.
+                const markDelay = timings[0].end + 60;
+
                 animations.push(
                     pen.animate(penFrames, { duration: total, easing: 'linear', fill: 'both' }),
                     strip.animate(
@@ -450,8 +454,8 @@ const HeroTitle: React.FC = () => {
                             { transform: 'rotate(-1.2deg) scaleX(1)' },
                         ],
                         {
-                            duration: 560,
-                            delay: writeEnd + 240,
+                            duration: 420,
+                            delay: markDelay,
                             easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
                             fill: 'both',
                         },
