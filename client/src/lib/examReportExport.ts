@@ -566,6 +566,144 @@ export function renderExamReportToPdf(doc: jsPDF, input: ExamReportInput): void 
     addFooter(doc, generatedAt);
 }
 
+export interface AttemptReportQuestion {
+    orderNo: number;
+    section: string;
+    questionText: string;
+    choices: string[];
+    userChoice: string | null;
+    correctChoice: string | null;
+    isCorrect: boolean;
+    rationalization?: string | null;
+}
+
+export interface AttemptReportInput {
+    examTitle: string;
+    attemptNo: number;
+    submittedAt?: string | null;
+    timeSpentSeconds?: number | null;
+    percentage: number;
+    stats: {
+        totalQuestions: number;
+        correct: number;
+        incorrect: number;
+        skipped: number;
+        answered: number;
+        accuracy: number;
+    } | null;
+    sections: Array<{ name: string; total: number; correct: number }>;
+    questions: AttemptReportQuestion[];
+}
+
+export async function exportAttemptReportToPdf(input: AttemptReportInput): Promise<void> {
+    const jsPdfModule = await import('jspdf');
+    const JsPDF = jsPdfModule.default;
+    const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const generatedAt = formatDateTime(new Date().toISOString());
+
+    doc.setFillColor(...BRAND_RGB);
+    doc.rect(0, 0, pageWidth, 20, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12.5);
+    doc.text('Cebu Normal University', 12, 8.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text('Normalite Edge Exam Attempt Report', 12, 14.5);
+
+    doc.setTextColor(...INK_RGB);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(15);
+    doc.text(input.examTitle, 12, 31, { maxWidth: pageWidth - 24 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED_RGB);
+    doc.text(
+        `Attempt ${input.attemptNo} · Submitted ${formatDateTime(input.submittedAt)} · Time spent ${formatDurationSeconds(input.timeSpentSeconds, 'N/A')}`,
+        12,
+        37,
+        { maxWidth: pageWidth - 24 },
+    );
+
+    addSectionTitle(doc, 'Performance Summary', 44);
+    autoTable(doc, {
+        startY: 50,
+        head: [['Score', 'Correct', 'Incorrect', 'Skipped', 'Answered', 'Questions']],
+        body: [[
+            formatPercent(input.percentage),
+            input.stats?.correct ?? 0,
+            input.stats?.incorrect ?? 0,
+            input.stats?.skipped ?? 0,
+            input.stats?.answered ?? 0,
+            input.stats?.totalQuestions ?? input.questions.length,
+        ]],
+        theme: 'grid',
+        headStyles: { fillColor: BRAND_RGB, textColor: [255, 255, 255], fontSize: 7.5, halign: 'center' },
+        bodyStyles: { fontSize: 9, fontStyle: 'bold', halign: 'center', textColor: INK_RGB },
+        styles: { cellPadding: 2, lineColor: SLATE_200_RGB, lineWidth: 0.15 },
+        margin: { left: 12, right: 12 },
+    });
+    let y = ((doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 58) + 10;
+
+    if (input.sections.length > 0) {
+        addSectionTitle(doc, 'Section Breakdown', y);
+        autoTable(doc, {
+            startY: y + 6,
+            head: [['Section', 'Correct', 'Total', 'Percentage']],
+            body: input.sections.map((section) => [
+                section.name,
+                section.correct,
+                section.total,
+                formatPercent(section.total > 0 ? (section.correct / section.total) * 100 : 0),
+            ]),
+            theme: 'striped',
+            headStyles: { fillColor: SLATE_700_RGB, textColor: [255, 255, 255], fontSize: 7.5 },
+            styles: { fontSize: 8, cellPadding: 1.8, lineColor: SLATE_200_RGB, lineWidth: 0.15 },
+            margin: { left: 12, right: 12 },
+        });
+        y = ((doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 20) + 10;
+    }
+
+    addSectionTitle(doc, `Question Review (${input.questions.length})`, y);
+    autoTable(doc, {
+        startY: y + 6,
+        head: [['No.', 'Question', 'Your Answer', 'Correct', 'Result', 'Explanation']],
+        body: input.questions.length > 0
+            ? input.questions.map((question) => [
+                question.orderNo,
+                `${question.section ? `[${question.section}] ` : ''}${question.questionText}${question.choices.length > 0 ? `\n${question.choices.map((choice, index) => `${String.fromCharCode(65 + index)}. ${choice}`).join('\n')}` : ''}`,
+                question.userChoice || 'Skipped',
+                question.correctChoice || 'N/A',
+                question.isCorrect ? 'Correct' : question.userChoice ? 'Incorrect' : 'Skipped',
+                question.rationalization || 'No explanation provided.',
+            ])
+            : [['-', 'No questions available', '-', '-', '-', '-']],
+        theme: 'grid',
+        headStyles: { fillColor: BRAND_RGB, textColor: [255, 255, 255], fontSize: 7 },
+        styles: {
+            fontSize: 6.5,
+            cellPadding: 1.5,
+            overflow: 'linebreak',
+            valign: 'top',
+            lineColor: SLATE_200_RGB,
+            lineWidth: 0.1,
+        },
+        columnStyles: {
+            0: { halign: 'center', cellWidth: 9 },
+            1: { cellWidth: 70 },
+            2: { halign: 'center', cellWidth: 20 },
+            3: { halign: 'center', cellWidth: 20 },
+            4: { halign: 'center', cellWidth: 20 },
+            5: { cellWidth: 47 },
+        },
+        margin: { left: 12, right: 12 },
+    });
+
+    addFooter(doc, generatedAt);
+    doc.save(`${safeExamFilename(input.examTitle)}-attempt-${input.attemptNo}-report.pdf`);
+}
+
 export async function exportReportToPdf(input: ExamReportInput): Promise<void> {
     const jsPdfModule = await import('jspdf');
     const JsPDF = jsPdfModule.default;

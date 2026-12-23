@@ -8,6 +8,7 @@ import { importRemoteAvatar } from '../utils/importRemoteAvatar';
 import { isInternalEmail, INTERNAL_EMAIL_DOMAIN } from '../config/env';
 import { isGoogleIdentity, type SupabaseIdentity } from '../utils/supabaseJwt';
 import type { AppUser } from '../middleware/authenticate';
+import { resolveActiveCampus, resolveActiveTrack, splitName } from '../utils/userProfile';
 
 const USER_INCLUDE = {
     track: {
@@ -19,64 +20,6 @@ const USER_INCLUDE = {
 } as const;
 
 export class AuthService {
-    private async resolveActiveTrack(input?: { track_id?: string; rawTrack?: string }) {
-        if (!input?.track_id && !input?.rawTrack) {
-            return undefined;
-        }
-
-        if (input?.track_id) {
-            const track = await prisma.track.findFirst({
-                where: { id: input.track_id, isActive: true },
-                select: { id: true, name: true },
-            });
-
-            if (!track) {
-                throw ApiError.badRequest('Selected program track is invalid or inactive');
-            }
-
-            return track;
-        }
-
-        const normalized = input?.rawTrack?.trim();
-        if (!normalized) {
-            return undefined;
-        }
-
-        const track = await prisma.track.findFirst({
-            where: {
-                isActive: true,
-                OR: [
-                    { name: { equals: normalized, mode: 'insensitive' } },
-                    { code: { equals: normalized, mode: 'insensitive' } },
-                ],
-            },
-            select: { id: true, name: true },
-        });
-
-        if (!track) {
-            throw ApiError.badRequest('Selected program track is invalid or inactive');
-        }
-
-        return track;
-    }
-
-    private async resolveActiveCampus(campusId?: string) {
-        if (!campusId) {
-            return undefined;
-        }
-
-        const campus = await prisma.campus.findFirst({
-            where: { id: campusId, isActive: true },
-            select: { id: true, name: true },
-        });
-
-        if (!campus) {
-            throw ApiError.badRequest('Selected campus is invalid or inactive');
-        }
-
-        return campus;
-    }
-
     /**
      * The avatar the provider already has for this identity, if we trust it.
      *
@@ -86,13 +29,6 @@ export class AuthService {
      */
     private providerAvatar(identity: SupabaseIdentity): string | null {
         return identity.pictureUrl ? importRemoteAvatar(identity.pictureUrl) : null;
-    }
-
-    private splitName(name: string) {
-        const parts = name.trim().split(/\s+/).filter(Boolean);
-        const firstName = parts[0] || 'User';
-        const lastName = parts.slice(1).join(' ') || 'Account';
-        return { firstName, lastName };
     }
 
     /**
@@ -112,7 +48,7 @@ export class AuthService {
 
         if (!user) {
             const suggestedName = identity.fullName
-                ? this.splitName(identity.fullName)
+                ? splitName(identity.fullName)
                 : null;
 
             // Whether this identity may create a profile at all. Surfaced so
@@ -202,11 +138,11 @@ export class AuthService {
         // The admin already created a Supabase identity + application row
         // with placeholder names. The user now fills in their real details.
         if (existingById && existingById.createdByAdmin) {
-            const resolvedTrack = await this.resolveActiveTrack({
+            const resolvedTrack = await resolveActiveTrack({
                 track_id: data.track_id,
                 rawTrack: resolveProgramTrack(data),
             });
-            const resolvedCampus = await this.resolveActiveCampus(data.campus_id);
+            const resolvedCampus = await resolveActiveCampus(data.campus_id);
 
             const middleInitial = data.middleInitial?.trim()
                 ? data.middleInitial.trim()[0].toUpperCase()
@@ -277,11 +213,11 @@ export class AuthService {
             );
         }
 
-        const resolvedTrack = await this.resolveActiveTrack({
+        const resolvedTrack = await resolveActiveTrack({
             track_id: data.track_id,
             rawTrack: resolveProgramTrack(data),
         });
-        const resolvedCampus = await this.resolveActiveCampus(data.campus_id);
+        const resolvedCampus = await resolveActiveCampus(data.campus_id);
 
         const middleInitial = data.middleInitial?.trim()
             ? data.middleInitial.trim()[0].toUpperCase()
@@ -405,7 +341,7 @@ export class AuthService {
         studentId?: string;
         contactNumber?: string;
     }) {
-        const nameParts = data.name ? this.splitName(data.name) : undefined;
+        const nameParts = data.name ? splitName(data.name) : undefined;
         const firstName = nameParts?.firstName ?? (data.firstName !== undefined ? data.firstName.trim() : undefined);
         const lastName = nameParts?.lastName ?? (data.lastName !== undefined ? data.lastName.trim() : undefined);
         const middleInitial = data.middleInitial !== undefined
@@ -417,7 +353,7 @@ export class AuthService {
             || data.program_track !== undefined
             || data.programTrack !== undefined;
         const resolvedTrack = hasTrackInput
-            ? await this.resolveActiveTrack({
+            ? await resolveActiveTrack({
                 track_id: data.track_id,
                 rawTrack: resolveProgramTrack({
                     program: data.program,
@@ -428,7 +364,7 @@ export class AuthService {
             : undefined;
         const hasCampusInput = data.campus_id !== undefined;
         const resolvedCampus = hasCampusInput
-            ? await this.resolveActiveCampus(data.campus_id)
+            ? await resolveActiveCampus(data.campus_id)
             : undefined;
         const currentUser = await prisma.user.findUnique({
             where: { id: userId },

@@ -194,6 +194,11 @@ export class DashboardService {
     }
 
     async checkDailyQuestionAnswer(userId: string, questionId: string, selectedChoice: string, timezoneOffsetMinutes: number = 0) {
+        const dailyQuestion = await this.getDailyQuestion(userId);
+        if (!dailyQuestion || dailyQuestion.questionId !== questionId) {
+            throw ApiError.notFound('Daily question not found');
+        }
+
         const where = await this.dailyQuestionWhere(userId, questionId);
 
         const question = await prisma.examQuestion.findFirst({
@@ -238,21 +243,41 @@ export class DashboardService {
      * Get dashboard stats for a reviewee.
      */
     async getRevieweeStats(userId: string) {
+        const now = new Date();
+        const revieweeUser = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { trackId: true },
+        });
+        const trackId = revieweeUser?.trackId;
+        const releasedExamFilter: Prisma.ExamWhereInput = {
+            OR: [
+                { feedbackMode: 'IMMEDIATE' },
+                { scheduleEnd: null },
+                { scheduleEnd: { lte: now } },
+            ],
+        };
+        const releasedAttemptWhere: Prisma.AttemptWhereInput = {
+            userId,
+            status: 'SUBMITTED',
+            attemptNo: 1,
+            exam: releasedExamFilter,
+        };
+
         const [attempts, totalExams, totalMaterials, upcomingSessions, recentAttempts, examAnswersAnswered, deckAnswersAnswered] = await Promise.all([
             prisma.attempt.findMany({
-                where: { userId, status: { not: 'IN_PROGRESS' } },
+                where: releasedAttemptWhere,
                 select: { score: true, percentage: true, exam: { select: { subject: true } } },
             }),
-            prisma.exam.count({ where: { status: 'LIVE' } }),
-            prisma.studyDeck.count({ where: { visibility: 'PUBLISHED' } }),
+            prisma.exam.count({ where: { status: 'LIVE', ...buildTrackVisibilityFilter(trackId) } }),
+            prisma.studyDeck.count({ where: { visibility: 'PUBLISHED', ...buildTrackVisibilityFilter(trackId) } }),
             prisma.conference.findMany({
-                where: { startAt: { gte: new Date() } },
+                where: { startAt: { gte: now } },
                 include: { host: { select: { firstName: true, lastName: true } } },
                 orderBy: { startAt: 'asc' },
                 take: 5,
             }),
             prisma.attempt.findMany({
-                where: { userId, status: { not: 'IN_PROGRESS' } },
+                where: releasedAttemptWhere,
                 include: { exam: { select: { id: true, title: true, subject: true, timeLimitMinutes: true } } },
                 orderBy: { submittedAt: 'desc' },
                 take: 4,
@@ -260,7 +285,7 @@ export class DashboardService {
             prisma.attemptAnswer.count({
                 where: {
                     answeredAt: { not: null },
-                    attempt: { userId },
+                    attempt: releasedAttemptWhere,
                 },
             }),
             prisma.deckSessionItem.count({
@@ -275,16 +300,11 @@ export class DashboardService {
         // (UUID FK to the Track table), NOT programTrack (a legacy free-text
         // string).  buildTrackVisibilityFilter expects a UUID because it
         // filters through the trackLinks junction table.
-        const revieweeUser = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { trackId: true },
-        });
-
         const upcomingExams = await prisma.exam.findMany({
             where: {
                 status: 'LIVE',
-                scheduleStart: { gte: new Date() },
-                ...buildTrackVisibilityFilter(revieweeUser?.trackId),
+                scheduleStart: { gte: now },
+                ...buildTrackVisibilityFilter(trackId),
             },
             select: {
                 id: true,
@@ -335,11 +355,22 @@ export class DashboardService {
      * Get compact exam performance metrics used on the reviewee profile page.
      */
     async getRevieweeProfilePerformance(userId: string) {
+        const releasedExamFilter: Prisma.ExamWhereInput = {
+            OR: [
+                { feedbackMode: 'IMMEDIATE' },
+                { scheduleEnd: null },
+                { scheduleEnd: { lte: new Date() } },
+            ],
+        };
+        const releasedAttemptWhere: Prisma.AttemptWhereInput = {
+            userId,
+            status: 'SUBMITTED',
+            attemptNo: 1,
+            exam: releasedExamFilter,
+        };
+
         const submittedAttempts = await prisma.attempt.findMany({
-            where: {
-                userId,
-                status: 'SUBMITTED',
-            },
+            where: releasedAttemptWhere,
             select: {
                 id: true,
                 percentage: true,
@@ -367,27 +398,18 @@ export class DashboardService {
             prisma.attemptAnswer.count({
                 where: {
                     isCorrect: true,
-                    attempt: {
-                        userId,
-                        status: 'SUBMITTED',
-                    },
+                    attempt: releasedAttemptWhere,
                 },
             }),
             prisma.attemptAnswer.count({
                 where: {
                     isCorrect: false,
-                    attempt: {
-                        userId,
-                        status: 'SUBMITTED',
-                    },
+                    attempt: releasedAttemptWhere,
                 },
             }),
             prisma.attemptAnswer.count({
                 where: {
-                    attempt: {
-                        userId,
-                        status: 'SUBMITTED',
-                    },
+                    attempt: releasedAttemptWhere,
                 },
             }),
         ]);

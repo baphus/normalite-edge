@@ -1,4 +1,5 @@
 import prisma from '../config/db';
+import { buildTrackVisibilityFilter } from './revieweeVisibility';
 
 export interface CalendarEvent {
     id: string;
@@ -24,21 +25,36 @@ export class CalendarService {
         userId: string,
         role: 'ADMIN' | 'REVIEWER' | 'REVIEWEE'
     ): Promise<CalendarEvent[]> {
-        const start = new Date(year, month - 1, 1, 0, 0, 0);
-        const end = new Date(year, month, 0, 23, 59, 59);
+        const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0));
+        const end = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
 
         const events: CalendarEvent[] = [];
 
+        const reviewee = role === 'REVIEWEE'
+            ? await prisma.user.findUnique({
+                where: { id: userId },
+                select: {
+                    trackId: true,
+                    track: { select: { name: true, code: true } },
+                },
+            })
+            : null;
+
         // ── Exams (scheduleStart / scheduleEnd) ──────────────────────
         const examWhere: Record<string, unknown> = {
-            OR: [
-                { scheduleStart: { gte: start, lte: end } },
-                { scheduleEnd: { gte: start, lte: end } },
+            AND: [
+                {
+                    OR: [
+                        { scheduleStart: { gte: start, lte: end } },
+                        { scheduleEnd: { gte: start, lte: end } },
+                    ],
+                },
             ],
         };
 
         if (role === 'REVIEWEE') {
             examWhere['status'] = 'LIVE';
+            (examWhere.AND as unknown[]).push(buildTrackVisibilityFilter(reviewee?.trackId));
         }
 
         const exams = await prisma.exam.findMany({
@@ -112,7 +128,18 @@ export class CalendarService {
             : [];
         const hostById = new Map(hosts.map(h => [h.id, h]));
 
+        const trackLabels = [reviewee?.track?.name, reviewee?.track?.code]
+            .filter(Boolean)
+            .map((label) => String(label).trim().toLowerCase());
+
         for (const conf of conferences) {
+            if (role === 'REVIEWEE') {
+                const requiredTrack = conf.programTrack?.trim();
+                if (requiredTrack && !trackLabels.includes(requiredTrack.toLowerCase())) {
+                    continue;
+                }
+            }
+
             const host = hostById.get(conf.hostId);
             const hostName = host
                 ? [host.firstName, host.lastName].filter(Boolean).join(' ').trim()
@@ -151,13 +178,13 @@ export const calendarService = new CalendarService();
 
 function toDateString(date: Date): string {
     const d = new Date(date);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
 }
 
 function toTimeString(date: Date): string {
     const d = new Date(date);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }

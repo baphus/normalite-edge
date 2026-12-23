@@ -76,7 +76,10 @@ export const categoryService = {
 
         return prisma.category.update({
             where: { id },
-            data: { name: normalized, color: color ?? null },
+            data: {
+                name: normalized,
+                ...(color !== undefined ? { color: color?.trim() || null } : {}),
+            },
         });
     },
 

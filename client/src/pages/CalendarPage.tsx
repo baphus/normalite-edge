@@ -478,10 +478,15 @@ const CalendarPage: React.FC = () => {
             const startAt = s.startAt ? new Date(s.startAt) : undefined;
             const endAt = s.endAt ? new Date(s.endAt) : undefined;
             const mkTime = (d?: Date) => d
-                ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+                ? `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
                 : '';
             const rawDate = s.scheduledDate ?? s.startAt;
-            const parsedDate = rawDate ? new Date(rawDate) : undefined;
+            const parsedUtc = rawDate ? new Date(rawDate) : undefined;
+            // Conference times are stored as UTC wall-clock values; convert the
+            // UTC calendar date back into a local date for the wizard picker.
+            const parsedDate = parsedUtc && !Number.isNaN(parsedUtc.getTime())
+                ? new Date(parsedUtc.getUTCFullYear(), parsedUtc.getUTCMonth(), parsedUtc.getUTCDate())
+                : undefined;
             setWizard({
                 date: parsedDate,
                 startTime: mkTime(startAt),
@@ -1497,7 +1502,7 @@ const EventCard: React.FC<EventCardProps> = ({
                                     <> – {formatTime(
                                         (() => {
                                             const d = new Date(event.meta.endAt as string);
-                                            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                                            return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
                                         })()
                                     )}</>
                                 ) : null}

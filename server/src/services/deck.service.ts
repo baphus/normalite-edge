@@ -4,7 +4,7 @@ import { ApiError } from '../utils/ApiError';
 import { cloudinaryService } from './cloudinary.service';
 import { notificationService } from './notification.service';
 import { streakService } from './streak.service';
-import { buildDeckListWhere, buildTrackVisibilityFilter } from './revieweeVisibility';
+import { buildDeckListWhere, buildTrackVisibilityFilter, isTrackVisible } from './revieweeVisibility';
 
 export class DeckService {
     private normalizeDeck(deck: any) {
@@ -141,6 +141,7 @@ export class DeckService {
         visibility?: Visibility;
         trackIds?: string[];
         questions?: {
+            id?: string;
             orderNo?: number;
             questionText: string;
             imageUrl?: string;
@@ -246,6 +247,7 @@ export class DeckService {
             visibility?: Visibility;
             trackIds?: string[];
             questions?: {
+                id?: string;
                 orderNo?: number;
                 questionText: string;
                 imageUrl?: string;
@@ -312,25 +314,59 @@ export class DeckService {
             }
 
             if (data.questions) {
-                await tx.studyDeckQuestion.deleteMany({ where: { deckId } });
+                const existingQuestions = await tx.studyDeckQuestion.findMany({
+                    where: { deckId },
+                    select: { id: true, _count: { select: { sessionItems: true } } },
+                });
+                const existingQuestionIds = new Set(existingQuestions.map((question) => question.id));
+                const incomingQuestionIds = data.questions
+                    .map((question) => question.id)
+                    .filter((id): id is string => Boolean(id));
+                if (new Set(incomingQuestionIds).size !== incomingQuestionIds.length) {
+                    throw ApiError.badRequest('Duplicate question IDs are not allowed');
+                }
+                if (incomingQuestionIds.some((id) => !existingQuestionIds.has(id))) {
+                    throw ApiError.badRequest('One or more questions do not belong to this deck');
+                }
+                const incomingQuestionIdSet = new Set(incomingQuestionIds);
+                const removedQuestions = existingQuestions.filter((question) => !incomingQuestionIdSet.has(question.id));
+                if (removedQuestions.some((question) => question._count.sessionItems > 0)) {
+                    throw ApiError.badRequest('Cannot remove questions that have been used in a study session');
+                }
 
-                if (data.questions.length > 0) {
-                    await tx.studyDeckQuestion.createMany({
-                        data: data.questions.map((question, index) => ({
-                            deckId,
-                            orderNo: question.orderNo ?? index + 1,
-                            questionText: question.questionText,
-                            imageUrl: question.imageUrl,
-                            choiceA: question.choiceA,
-                            choiceB: question.choiceB,
-                            choiceC: question.choiceC,
-                            choiceD: question.choiceD,
-                            correctChoice: question.correctChoice,
-                            answerText: question.answerText,
-                            rationalization: question.rationalization,
-                            points: question.points ?? 1,
-                        })),
+                // Park existing order numbers so reordering cannot hit the unique constraint.
+                for (let index = 0; index < existingQuestions.length; index++) {
+                    await tx.studyDeckQuestion.update({
+                        where: { id: existingQuestions[index].id },
+                        data: { orderNo: -(index + 1) },
                     });
+                }
+
+                const removedQuestionIds = removedQuestions.map((question) => question.id);
+                if (removedQuestionIds.length > 0) {
+                    await tx.studyDeckQuestion.deleteMany({ where: { id: { in: removedQuestionIds } } });
+                }
+
+                for (let index = 0; index < data.questions.length; index++) {
+                    const question = data.questions[index];
+                    const questionData = {
+                        orderNo: question.orderNo ?? index + 1,
+                        questionText: question.questionText,
+                        imageUrl: question.imageUrl ?? null,
+                        choiceA: question.choiceA ?? null,
+                        choiceB: question.choiceB ?? null,
+                        choiceC: question.choiceC ?? null,
+                        choiceD: question.choiceD ?? null,
+                        correctChoice: question.correctChoice ?? null,
+                        answerText: question.answerText ?? null,
+                        rationalization: question.rationalization ?? null,
+                        points: question.points ?? 1,
+                    };
+                    if (question.id) {
+                        await tx.studyDeckQuestion.update({ where: { id: question.id }, data: questionData });
+                    } else {
+                        await tx.studyDeckQuestion.create({ data: { deckId, ...questionData } });
+                    }
                 }
             }
 
@@ -401,12 +437,23 @@ export class DeckService {
     async startDeckSession(userId: string, deckId: string, mode: DeckSessionMode) {
         const deck = await prisma.studyDeck.findUnique({
             where: { id: deckId },
-            include: { _count: { select: { questions: true } } },
+            include: {
+                trackLinks: { select: { trackId: true } },
+                _count: { select: { questions: true } },
+            },
         });
 
         if (!deck) throw ApiError.notFound('Study deck not found');
         if (deck.visibility !== 'PUBLISHED') {
             throw ApiError.forbidden('Study deck is not published');
+        }
+
+        const reviewee = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { trackId: true },
+        });
+        if (!isTrackVisible(deck.trackLinks, reviewee?.trackId)) {
+            throw ApiError.forbidden('This study deck is not available for your program');
         }
 
         const existing = await prisma.deckSession.findFirst({
@@ -558,11 +605,16 @@ export class DeckService {
                 }
             }
 
+            const scoredItems = await tx.deckSessionItem.findMany({
+                where: { sessionId },
+                select: { isCorrect: true },
+            });
+
             await tx.deckSession.update({
                 where: { id: sessionId },
                 data: {
                     currentIndex: data.currentIndex,
-                    score: data.score,
+                    score: scoredItems.filter((item) => item.isCorrect === true).length,
                     totalItems: questions.size,
                     lastSavedAt: new Date(),
                 },
@@ -624,13 +676,18 @@ export class DeckService {
                 }
             }
 
+            const scoredItems = await tx.deckSessionItem.findMany({
+                where: { sessionId },
+                select: { isCorrect: true },
+            });
+
             await tx.deckSession.update({
                 where: { id: sessionId },
                 data: {
                     status: data.status || 'ENDED',
                     endedAt: new Date(),
                     currentIndex: data.currentIndex,
-                    score: data.score,
+                    score: scoredItems.filter((item) => item.isCorrect === true).length,
                     totalItems: questions.size,
                     lastSavedAt: new Date(),
                 },

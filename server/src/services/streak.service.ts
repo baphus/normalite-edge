@@ -18,11 +18,10 @@ import prisma from '../config/db';
  * are negative (UTC+8 = -480).
  */
 function userLocalDate(timezoneOffsetMinutes: number): Date {
-    const now = new Date();
-    const utcMs = now.getTime() + now.getTimezoneOffset() * 60_000;
-    const localMs = utcMs - timezoneOffsetMinutes * 60_000;
-    const local = new Date(localMs);
-    return new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()));
+    // Epoch ms are UTC; shifting by the user's offset gives their wall-clock
+    // date when read back with UTC getters, independent of server timezone.
+    const local = new Date(Date.now() - timezoneOffsetMinutes * 60_000);
+    return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()));
 }
 
 export class StreakService {
@@ -39,12 +38,15 @@ export class StreakService {
         const todayMidnight = userLocalDate(timezoneOffsetMinutes);
 
         // Get active days in the current week (Sun-Sat)
-        const startOfWeek = new Date(todayMidnight);
-        startOfWeek.setDate(todayMidnight.getDate() - todayMidnight.getDay()); // Sunday
+        const startOfWeek = new Date(Date.UTC(
+            todayMidnight.getUTCFullYear(),
+            todayMidnight.getUTCMonth(),
+            todayMidnight.getUTCDate() - todayMidnight.getUTCDay(),
+        ));
 
         const endOfWeek = new Date(startOfWeek);
-        endOfWeek.setDate(startOfWeek.getDate() + 6); // Saturday
-        endOfWeek.setHours(23, 59, 59, 999);
+        endOfWeek.setUTCDate(startOfWeek.getUTCDate() + 6);
+        endOfWeek.setUTCHours(23, 59, 59, 999);
 
         const activeDaysInWeek = await prisma.streakDay.findMany({
             where: {
@@ -60,7 +62,7 @@ export class StreakService {
 
         const activeDays = activeDaysInWeek.map((d) => {
             const date = new Date(d.date);
-            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
         });
 
         return {
@@ -68,7 +70,7 @@ export class StreakService {
             longestStreak: streak?.longestStreak ?? 0,
             activeDays,
             lastActiveDate: streak?.lastActiveDate
-                ? `${streak.lastActiveDate.getFullYear()}-${String(streak.lastActiveDate.getMonth() + 1).padStart(2, '0')}-${String(streak.lastActiveDate.getDate()).padStart(2, '0')}`
+                ? `${streak.lastActiveDate.getUTCFullYear()}-${String(streak.lastActiveDate.getUTCMonth() + 1).padStart(2, '0')}-${String(streak.lastActiveDate.getUTCDate()).padStart(2, '0')}`
                 : null,
         };
     }
@@ -85,6 +87,8 @@ export class StreakService {
         // `user_streaks.user_id` (streak_days_streak_fkey), so the UserStreak
         // row must exist before the StreakDay can be written.
         await prisma.$transaction(async (tx) => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`streak:${userId}`}))`;
+
             const existing = await tx.userStreak.findUnique({
                 where: { userId },
             });
@@ -106,11 +110,11 @@ export class StreakService {
                 });
             } else {
                 // Compute new streak
-                const lastActiveMidnight = new Date(
-                    existing.lastActiveDate.getFullYear(),
-                    existing.lastActiveDate.getMonth(),
-                    existing.lastActiveDate.getDate(),
-                );
+                const lastActiveMidnight = new Date(Date.UTC(
+                    existing.lastActiveDate.getUTCFullYear(),
+                    existing.lastActiveDate.getUTCMonth(),
+                    existing.lastActiveDate.getUTCDate(),
+                ));
                 const diffDays = Math.round(
                     (todayMidnight.getTime() - lastActiveMidnight.getTime()) / 86_400_000,
                 );

@@ -91,10 +91,10 @@ const ConferencesWidget: React.FC<ConferencesWidgetProps> = ({ compact = true })
                         const endAt = s.endAt ? new Date(s.endAt) : null;
                         const scheduledDate = normalizeDate(s.scheduledDate || s.startAt);
                         const startTime = startAt
-                            ? `${startAt.getHours().toString().padStart(2, '0')}:${startAt.getMinutes().toString().padStart(2, '0')}`
+                            ? `${startAt.getUTCHours().toString().padStart(2, '0')}:${startAt.getUTCMinutes().toString().padStart(2, '0')}`
                             : normalizeTime(s.startTime);
                         const endTime = endAt
-                            ? `${endAt.getHours().toString().padStart(2, '0')}:${endAt.getMinutes().toString().padStart(2, '0')}`
+                            ? `${endAt.getUTCHours().toString().padStart(2, '0')}:${endAt.getUTCMinutes().toString().padStart(2, '0')}`
                             : normalizeTime(s.endTime);
                         return { id: s.id, title: s.title, scheduledDate, startTime, endTime, meetingLink: s.meetingLink, isToday: scheduledDate === todayStr };
                     })

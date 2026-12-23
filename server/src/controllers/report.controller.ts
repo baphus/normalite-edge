@@ -5,20 +5,40 @@ import { ApiError } from '../utils/ApiError';
 import { reportService } from '../services/report.service';
 import { resolveProgramTrack } from '../utils/requirementsCompat';
 
-const parseDate = (value?: string) => (value ? new Date(value) : undefined);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const parseExamId = (value: unknown) => {
+    if (value === undefined || value === '') return undefined;
+    if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
+        throw ApiError.badRequest('examId must be a valid UUID');
+    }
+    return value;
+};
+
+export const parseDate = (value: unknown, field: string) => {
+    if (value === undefined || value === '') return undefined;
+    if (typeof value !== 'string') {
+        throw ApiError.badRequest(`${field} must be a valid date`);
+    }
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+        throw ApiError.badRequest(`${field} must be a valid date`);
+    }
+    return parsed;
+};
 
 export const reportController = {
     getExamPerformance: catchAsync(async (req: Request, res: Response) => {
         const { examId, program, program_track, startDate, endDate } = req.query;
 
         const report = await reportService.getExamPerformance({
-            examId: examId as string | undefined,
+            examId: parseExamId(examId),
             program: resolveProgramTrack({
                 program: program as string,
                 program_track: program_track as string,
             }),
-            startDate: parseDate(startDate as string | undefined),
-            endDate: parseDate(endDate as string | undefined),
+            startDate: parseDate(startDate, 'startDate'),
+            endDate: parseDate(endDate, 'endDate'),
         });
 
         ApiResponse.success(res, report);
@@ -33,10 +53,10 @@ export const reportController = {
         });
 
         const report = await reportService.getExamPerformance({
-            examId: examId as string | undefined,
+            examId: parseExamId(examId),
             program: programTrack,
-            startDate: parseDate(startDate as string | undefined),
-            endDate: parseDate(endDate as string | undefined),
+            startDate: parseDate(startDate, 'startDate'),
+            endDate: parseDate(endDate, 'endDate'),
         });
 
         if (format === 'csv') {

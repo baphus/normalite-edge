@@ -120,14 +120,13 @@ export class CampusService {
                 throw ApiError.notFound('Campus not found');
             }
 
-            await this.ensureUniqueCampus(tx, normalized, campusId);
+            const nextCode = data.code !== undefined ? normalized.code : existing.code;
+            const payload = { name: normalized.name, code: nextCode };
+            await this.ensureUniqueCampus(tx, payload, campusId);
 
             return tx.campus.update({
                 where: { id: campusId },
-                data: {
-                    name: normalized.name,
-                    code: normalized.code,
-                },
+                data: payload,
                 select: {
                     id: true,
                     name: true,

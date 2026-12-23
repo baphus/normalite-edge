@@ -6,76 +6,12 @@ import { fromDbUserStatus, resolveProgramTrack, toDbUserStatus } from '../utils/
 import { notificationService } from './notification.service';
 import { supabaseAdmin } from '../config/supabase';
 import { env, isInternalEmail, INTERNAL_EMAIL_DOMAIN } from '../config/env';
+import { resolveActiveTrack } from '../utils/userProfile';
 
 /** Where an invite or recovery link drops the user once Supabase verifies it. */
 const SET_PASSWORD_REDIRECT = `${env.CLIENT_URL}/set-password`;
 
 export class UserService {
-    private splitName(name: string) {
-        const parts = name.trim().split(/\s+/).filter(Boolean);
-        const firstName = parts[0] || 'User';
-        const lastName = parts.slice(1).join(' ') || 'Account';
-        return { firstName, lastName };
-    }
-
-    private async resolveActiveTrack(input?: { track_id?: string; program_track?: string }) {
-        if (!input?.track_id && !input?.program_track) {
-            return undefined;
-        }
-
-        if (input?.track_id) {
-            const byId = await prisma.track.findFirst({
-                where: { id: input.track_id, isActive: true },
-                select: { id: true, name: true },
-            });
-
-            if (!byId) {
-                throw ApiError.badRequest('Selected program track is invalid or inactive');
-            }
-
-            return byId;
-        }
-
-        const normalized = input.program_track?.trim();
-        if (!normalized) {
-            return undefined;
-        }
-
-        const byNameOrCode = await prisma.track.findFirst({
-            where: {
-                isActive: true,
-                OR: [
-                    { name: { equals: normalized, mode: 'insensitive' } },
-                    { code: { equals: normalized, mode: 'insensitive' } },
-                ],
-            },
-            select: { id: true, name: true },
-        });
-
-        if (!byNameOrCode) {
-            throw ApiError.badRequest('Selected program track is invalid or inactive');
-        }
-
-        return byNameOrCode;
-    }
-
-    private async resolveActiveCampus(campusId?: string) {
-        if (!campusId) {
-            return undefined;
-        }
-
-        const campus = await prisma.campus.findFirst({
-            where: { id: campusId, isActive: true },
-            select: { id: true, name: true },
-        });
-
-        if (!campus) {
-            throw ApiError.badRequest('Selected campus is invalid or inactive');
-        }
-
-        return campus;
-    }
-
     /**
      * Get a single student profile by ID
      */
@@ -340,7 +276,13 @@ export class UserService {
         if (data.lastName !== undefined) updateData.lastName = data.lastName;
         if (data.middleInitial !== undefined) updateData.middleInitial = data.middleInitial || null;
         if (data.suffix !== undefined) updateData.suffix = data.suffix || null;
-        if (data.track_id !== undefined) updateData.trackId = data.track_id || null;
+        if (data.track_id !== undefined) {
+            const resolvedTrack = data.track_id
+                ? await resolveActiveTrack({ track_id: data.track_id })
+                : undefined;
+            updateData.trackId = resolvedTrack?.id ?? null;
+            updateData.programTrack = resolvedTrack?.name ?? null;
+        }
         if (data.campus_id !== undefined) updateData.campusId = data.campus_id || null;
         if (data.yearLevel !== undefined) updateData.yearLevel = data.yearLevel || null;
         if (data.section !== undefined) updateData.section = data.section || null;
@@ -473,23 +415,55 @@ export class UserService {
      * Get user achievements based on activity.
      */
     async getAchievements(userId: string) {
-        const attempts = await prisma.attempt.findMany({
-            where: { userId, status: { not: 'IN_PROGRESS' } },
-            select: { score: true, percentage: true, startedAt: true },
+        const [firstAttempts, submittedAttempts, viewedCards, completedSessions, streak] = await Promise.all([
+            prisma.attempt.findMany({
+                where: { userId, status: 'SUBMITTED', attemptNo: 1 },
+                select: { examId: true, percentage: true },
+            }),
+            prisma.attempt.findMany({
+                where: { userId, status: 'SUBMITTED' },
+                select: { examId: true, attemptNo: true, percentage: true },
+            }),
+            prisma.deckSessionItem.findMany({
+                where: { session: { userId }, wasViewed: true },
+                select: { deckQuestionId: true },
+                distinct: ['deckQuestionId'],
+            }),
+            prisma.deckSession.count({
+                where: { userId, status: 'COMPLETED' },
+            }),
+            prisma.userStreak.findUnique({
+                where: { userId },
+                select: { currentStreak: true, longestStreak: true },
+            }),
+        ]);
+
+        const firstPercentageByExam = new Map<string, number>();
+        for (const attempt of firstAttempts) {
+            firstPercentageByExam.set(attempt.examId, Number(attempt.percentage || 0));
+        }
+        const hasImprovedByHalf = submittedAttempts.some((attempt) => {
+            if (attempt.attemptNo <= 1) return false;
+            const first = firstPercentageByExam.get(attempt.examId);
+            if (first === undefined || first <= 0) return false;
+            return (Number(attempt.percentage || 0) - first) / first >= 0.5;
         });
+        const longestStreak = Math.max(streak?.currentStreak ?? 0, streak?.longestStreak ?? 0);
 
         const achievements = [
-            { id: '1', title: 'First Step', description: 'Take your first exam', icon: '🎓', isUnlocked: attempts.length >= 1 },
-            { id: '2', title: 'Speed Demon', description: 'Complete 5 exams', icon: '⚡', isUnlocked: attempts.length >= 5 },
-            { id: '3', title: 'Accuracy Master', description: '90% score 3x', icon: '🎯', isUnlocked: attempts.filter(a => Number(a.percentage || 0) >= 90).length >= 3 },
-            { id: '4', title: 'Knowledge Keeper', description: 'Study 100 flashcards', icon: '📚', isUnlocked: true }, // Placeholder for now
-            { id: '5', title: 'Champion', description: 'Get a perfect score', icon: '🏆', isUnlocked: attempts.some(a => Number(a.percentage || 0) === 100) },
-            { id: '6', title: 'On Fire', description: '10-day study streak', icon: '🔥', isUnlocked: false }, // Logic needed for streak
-            { id: '7', title: 'Subject Expert', description: 'Master a subject', icon: '📖', isUnlocked: attempts.some(a => Number(a.percentage || 0) >= 95) },
-            { id: '8', title: 'Session Pro', description: 'Join 5 live sessions', icon: '🎬', isUnlocked: true }, // Placeholder
-            { id: '9', title: 'Rising Star', description: '50% score improvement', icon: '🌟', isUnlocked: false },
-            { id: '10', title: 'Diamond', description: 'Unlock 20 badges', icon: '💎', isUnlocked: false }
+            { id: '1', title: 'First Step', description: 'Take your first exam', icon: '🎓', isUnlocked: firstAttempts.length >= 1 },
+            { id: '2', title: 'Speed Demon', description: 'Complete 5 exams', icon: '⚡', isUnlocked: firstAttempts.length >= 5 },
+            { id: '3', title: 'Accuracy Master', description: '90% score 3x', icon: '🎯', isUnlocked: firstAttempts.filter(a => Number(a.percentage || 0) >= 90).length >= 3 },
+            { id: '4', title: 'Knowledge Keeper', description: 'Study 100 flashcards', icon: '📚', isUnlocked: viewedCards.length >= 100 },
+            { id: '5', title: 'Champion', description: 'Get a perfect score', icon: '🏆', isUnlocked: firstAttempts.some(a => Number(a.percentage || 0) === 100) },
+            { id: '6', title: 'On Fire', description: '10-day study streak', icon: '🔥', isUnlocked: longestStreak >= 10 },
+            { id: '7', title: 'Subject Expert', description: 'Master a subject', icon: '📖', isUnlocked: firstAttempts.some(a => Number(a.percentage || 0) >= 95) },
+            { id: '8', title: 'Session Pro', description: 'Complete 5 study sessions', icon: '🎬', isUnlocked: completedSessions >= 5 },
+            { id: '9', title: 'Rising Star', description: '50% score improvement', icon: '🌟', isUnlocked: hasImprovedByHalf },
+            { id: '10', title: 'Diamond', description: 'Unlock 20 badges', icon: '💎', isUnlocked: false },
         ];
+        const unlockedCount = achievements.filter((achievement) => achievement.isUnlocked).length;
+        achievements[9].isUnlocked = unlockedCount >= 20;
 
         return achievements;
     }

@@ -77,6 +77,7 @@ export class ExamService {
     }
 
     private normalizeQuestionPayload(data: {
+        id?: string;
         text: string;
         choices: string[];
         correctAnswer: string;
@@ -88,6 +89,7 @@ export class ExamService {
         const normalizedSection = this.normalizeSectionTitle(data.section);
 
         return {
+            ...(data.id ? { id: data.id } : {}),
             text: this.toEncodingSafeText(data.text) || '',
             choices: (data.choices || []).map((choice) => this.toEncodingSafeText(choice) || ''),
             correctAnswer: data.correctAnswer,
@@ -121,7 +123,22 @@ export class ExamService {
             : false;
 
         return {
-            ...exam,
+            id: exam.id,
+            title: exam.title,
+            subject: exam.subject,
+            description: exam.description,
+            categoryId: exam.categoryId,
+            programTrack: exam.programTrack,
+            timeLimitMinutes: exam.timeLimitMinutes,
+            feedbackMode: exam.feedbackMode,
+            scheduleStart: exam.scheduleStart,
+            scheduleEnd: exam.scheduleEnd,
+            status: exam.status,
+            createdBy: exam.createdBy,
+            createdAt: exam.createdAt,
+            updatedAt: exam.updatedAt,
+            ...(exam.questions !== undefined ? { questions: exam.questions } : {}),
+            ...(exam._count !== undefined ? { _count: exam._count } : {}),
             categoryCode: exam.category?.id || null,
             category: exam.category?.name || 'No Category',
             tracks: (exam.trackLinks || []).map((link: any) => ({
@@ -507,6 +524,7 @@ export class ExamService {
         isPublished?: boolean;
         sections?: string[];
         questions?: {
+            id?: string;
             text: string;
             choices: string[];
             correctAnswer: string;
@@ -653,6 +671,7 @@ export class ExamService {
         status?: 'LIVE' | 'DRAFT' | 'ARCHIVED' | 'CLOSED' | 'PUBLISHED';
         sections?: string[];
         questions?: {
+            id?: string;
             text: string;
             choices: string[];
             correctAnswer: string;
@@ -668,11 +687,10 @@ export class ExamService {
         if (userRole !== 'ADMIN' && exam.createdBy !== userId) {
             throw ApiError.forbidden('You can only edit exams you created');
         }
+        const wasLive = (exam.status as string) === 'LIVE';
         if (exam.status === 'LIVE') {
             throw ApiError.forbidden('Published exams cannot be edited');
         }
-
-        const wasLive = (exam.status as string) === 'LIVE';
 
         const oldQuestions = data.questions
             ? await prisma.examQuestion.findMany({
@@ -738,8 +756,25 @@ export class ExamService {
             }
 
             if (normalizedQuestions) {
-                await tx.examQuestion.deleteMany({ where: { examId } });
-                await tx.examSection.deleteMany({ where: { examId } });
+                const existingQuestions = await tx.examQuestion.findMany({
+                    where: { examId },
+                    select: { id: true, _count: { select: { answers: true } } },
+                });
+                const existingQuestionIds = new Set(existingQuestions.map((question) => question.id));
+                const incomingQuestionIds = normalizedQuestions
+                    .map((question) => question.id)
+                    .filter((id): id is string => Boolean(id));
+                if (new Set(incomingQuestionIds).size !== incomingQuestionIds.length) {
+                    throw ApiError.badRequest('Duplicate question IDs are not allowed');
+                }
+                if (incomingQuestionIds.some((id) => !existingQuestionIds.has(id))) {
+                    throw ApiError.badRequest('One or more questions do not belong to this exam');
+                }
+                const incomingQuestionIdSet = new Set(incomingQuestionIds);
+                const removedQuestions = existingQuestions.filter((question) => !incomingQuestionIdSet.has(question.id));
+                if (removedQuestions.some((question) => question._count.answers > 0)) {
+                    throw ApiError.badRequest('Cannot remove questions that already have answers');
+                }
 
                 const explicitSections = (data.sections || [])
                     .map((section) => this.normalizeSectionTitle(section))
@@ -747,40 +782,94 @@ export class ExamService {
                 const questionSections = normalizedQuestions
                     .map((question) => this.normalizeSectionTitle(question.section))
                     .filter(Boolean);
-                const sectionTitles = Array.from(new Set([...explicitSections, ...questionSections]));
+                const sectionTitles: string[] = [];
+                const seenSectionKeys = new Set<string>();
+                for (const title of [...explicitSections, ...questionSections]) {
+                    const key = this.toSectionKey(title);
+                    if (seenSectionKeys.has(key)) continue;
+                    seenSectionKeys.add(key);
+                    sectionTitles.push(title);
+                }
                 if (sectionTitles.length === 0) sectionTitles.push(this.defaultSectionTitle);
 
-                await tx.examSection.createMany({
-                    data: sectionTitles.map((sectionTitle, index) => ({
-                        examId,
-                        title: sectionTitle,
-                        orderNo: index + 1,
-                    })),
-                });
-
-                const createdSections = await tx.examSection.findMany({
+                const existingSections = await tx.examSection.findMany({
                     where: { examId },
                     orderBy: { orderNo: 'asc' },
                 });
-                const sectionIdByTitle = new Map(createdSections.map((section) => [this.toSectionKey(section.title), section.id]));
-                const defaultSectionId = createdSections[0]?.id;
+                const existingSectionByKey = new Map(
+                    existingSections.map((section) => [this.toSectionKey(section.title), section]),
+                );
 
-                if (normalizedQuestions.length > 0) {
-                    await tx.examQuestion.createMany({
-                        data: normalizedQuestions.map((q, index) => ({
-                            examId,
-                            sectionId: sectionIdByTitle.get(this.toSectionKey(q.section)) || defaultSectionId!,
-                            orderNo: index + 1,
-                            questionText: q.text,
-                            choiceA: q.choices[0] || '',
-                            choiceB: q.choices[1] || '',
-                            choiceC: q.choices[2] || '',
-                            choiceD: q.choices[3] || '',
-                            correctChoice: q.correctAnswer,
-                            rationalization: q.explanation,
-                            imageUrl: q.imageUrl,
-                        })),
+                // Park existing order numbers out of the way so reordering or
+                // moving questions between sections cannot hit the unique constraints.
+                for (let index = 0; index < existingSections.length; index++) {
+                    await tx.examSection.update({
+                        where: { id: existingSections[index].id },
+                        data: { orderNo: -(index + 1) },
                     });
+                }
+                for (let index = 0; index < existingQuestions.length; index++) {
+                    await tx.examQuestion.update({
+                        where: { id: existingQuestions[index].id },
+                        data: { orderNo: -(index + 1) },
+                    });
+                }
+
+                const sectionIdByKey = new Map<string, string>();
+                for (let index = 0; index < sectionTitles.length; index++) {
+                    const title = sectionTitles[index];
+                    const key = this.toSectionKey(title);
+                    const existingSection = existingSectionByKey.get(key);
+                    if (existingSection) {
+                        await tx.examSection.update({
+                            where: { id: existingSection.id },
+                            data: { title, orderNo: index + 1 },
+                        });
+                        sectionIdByKey.set(key, existingSection.id);
+                    } else {
+                        const createdSection = await tx.examSection.create({
+                            data: { examId, title, orderNo: index + 1 },
+                        });
+                        sectionIdByKey.set(key, createdSection.id);
+                    }
+                }
+                const keptSectionIds = new Set(sectionIdByKey.values());
+                const sectionIdsToDelete = existingSections
+                    .map((section) => section.id)
+                    .filter((id) => !keptSectionIds.has(id));
+
+                const defaultSectionId = sectionIdByKey.get(this.toSectionKey(this.defaultSectionTitle))
+                    ?? sectionIdByKey.values().next().value!;
+
+                for (let index = 0; index < normalizedQuestions.length; index++) {
+                    const q = normalizedQuestions[index];
+                    const questionData = {
+                        sectionId: sectionIdByKey.get(this.toSectionKey(q.section)) || defaultSectionId,
+                        orderNo: index + 1,
+                        questionText: q.text,
+                        choiceA: q.choices[0] || '',
+                        choiceB: q.choices[1] || '',
+                        choiceC: q.choices[2] || '',
+                        choiceD: q.choices[3] || '',
+                        correctChoice: q.correctAnswer,
+                        rationalization: q.explanation,
+                        imageUrl: q.imageUrl ?? null,
+                    };
+                    if (q.id) {
+                        await tx.examQuestion.update({ where: { id: q.id }, data: questionData });
+                    } else {
+                        await tx.examQuestion.create({ data: { examId, ...questionData } });
+                    }
+                }
+
+                // Move kept questions before removing obsolete sections so the
+                // section FK cascade cannot delete them.
+                const removedQuestionIds = removedQuestions.map((question) => question.id);
+                if (removedQuestionIds.length > 0) {
+                    await tx.examQuestion.deleteMany({ where: { id: { in: removedQuestionIds } } });
+                }
+                if (sectionIdsToDelete.length > 0) {
+                    await tx.examSection.deleteMany({ where: { id: { in: sectionIdsToDelete } } });
                 }
             }
 

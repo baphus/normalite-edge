@@ -38,6 +38,8 @@ import api from '@/lib/axios';
 import { uploadQuestionImageFromEvent } from '@/lib/questionImage';
 import { toast } from 'sonner';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface TrackOption {
     id: string;
     name: string;
@@ -333,6 +335,7 @@ const DeckEditorPage: React.FC = () => {
             visibility: nextVisibility,
             trackIds: selectedTrackIds,
             questions: questionsWithContent.map((question, index) => ({
+                ...(UUID_PATTERN.test(question.id) ? { id: question.id } : {}),
                 orderNo: index + 1,
                 questionText: question.text.trim(),
                 imageUrl: question.imageUrl?.trim() || undefined,

@@ -31,6 +31,18 @@ export const errorHandler = (
                 message: 'A record with this value already exists',
             });
         }
+        if (prismaError.code === 'P2003') {
+            return res.status(400).json({
+                success: false,
+                message: 'Referenced record does not exist',
+            });
+        }
+        if (prismaError.code === 'P2023') {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid identifier or reference',
+            });
+        }
         if (prismaError.code === 'P2025') {
             return res.status(404).json({
                 success: false,

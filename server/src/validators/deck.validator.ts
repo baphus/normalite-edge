@@ -11,6 +11,7 @@ const requiredTrimmedString = (field: string) => z.string().trim().min(1, `${fie
 const clearableTrimmedString = z.string().trim().nullable().optional();
 
 const deckQuestionSchema = z.object({
+    id: z.string().uuid().optional(),
     orderNo: z.number().int().min(1).optional(),
     questionText: requiredTrimmedString('questionText'),
     imageUrl: z.string().trim().optional(),

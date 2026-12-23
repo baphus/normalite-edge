@@ -76,10 +76,10 @@ export function buildDeckListWhere(params: DeckListWhereParams): Record<string, 
     }
     if (params.createdBy) where.createdBy = params.createdBy;
 
-    if (params.visibility) {
-        where.visibility = params.visibility;
-    } else if (params.revieweeOnlyPublished) {
+    if (params.revieweeOnlyPublished) {
         where.visibility = 'PUBLISHED';
+    } else if (params.visibility) {
+        where.visibility = params.visibility;
     }
 
     if (params.search) {

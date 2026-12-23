@@ -195,21 +195,7 @@ export class AttemptService {
         }
     }
 
-    private parseClientAnsweredAt(raw: unknown, startedAt: Date) {
-        if (typeof raw !== 'string' || !raw.trim()) return null;
-
-        const parsed = new Date(raw);
-        if (Number.isNaN(parsed.getTime())) return null;
-
-        const startedAtMs = startedAt.getTime() - 5000;
-        const nowMs = Date.now() + 5000;
-        const parsedMs = parsed.getTime();
-
-        if (parsedMs < startedAtMs || parsedMs > nowMs) return null;
-        return parsed;
-    }
-
-    private parseClientViewedAt(raw: unknown, startedAt: Date) {
+    private parseClientTimestamp(raw: unknown, startedAt: Date) {
         if (typeof raw !== 'string' || !raw.trim()) return null;
 
         const parsed = new Date(raw);
@@ -401,7 +387,7 @@ export class AttemptService {
 
         const lockKey = `attempt:${userId}:${examId}`;
 
-        return prisma.$transaction(async (tx) => {
+        const outcome = await prisma.$transaction(async (tx) => {
             await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
 
             const existing = await tx.attempt.findFirst({
@@ -428,17 +414,12 @@ export class AttemptService {
 
             if (existing) {
                 if (this.computeRemainingSeconds(existing.endsAt) <= 0) {
-                    const expiredSubmission = await this.autoSubmitExpiredAttempt(existing.id);
-                    return this.normalizeAttemptPayload(expiredSubmission, {
-                        enforceExamSingleTab: settings.enforceExamSingleTab,
-                        tabSwitchGraceSeconds: settings.tabSwitchGraceSeconds,
-                    });
+                    // Auto-submission opens its own transaction, so run it after
+                    // this transaction releases the advisory lock.
+                    return { expiredAttemptId: existing.id as string };
                 }
 
-                return this.normalizeAttemptPayload(existing, {
-                    enforceExamSingleTab: settings.enforceExamSingleTab,
-                    tabSwitchGraceSeconds: settings.tabSwitchGraceSeconds,
-                });
+                return { attempt: existing };
             }
 
             const latestAttempt = await tx.attempt.findFirst({
@@ -513,11 +494,20 @@ export class AttemptService {
                 },
             });
 
-            return this.normalizeAttemptPayload(createdAttempt, {
-                enforceExamSingleTab: settings.enforceExamSingleTab,
-                tabSwitchGraceSeconds: settings.tabSwitchGraceSeconds,
-            });
+            return { attempt: createdAttempt };
         });
+
+        const payloadOptions = {
+            enforceExamSingleTab: settings.enforceExamSingleTab,
+            tabSwitchGraceSeconds: settings.tabSwitchGraceSeconds,
+        };
+
+        if ('expiredAttemptId' in outcome && outcome.expiredAttemptId) {
+            const expiredSubmission = await this.autoSubmitExpiredAttempt(outcome.expiredAttemptId);
+            return this.normalizeAttemptPayload(expiredSubmission, payloadOptions);
+        }
+
+        return this.normalizeAttemptPayload(outcome.attempt, payloadOptions);
     }
 
     /**
@@ -754,10 +744,20 @@ export class AttemptService {
             throw ApiError.forbidden('Submission window has ended for this exam');
         }
 
+        const mergedAnswers: Record<string, string> = {};
+        for (const storedAnswer of refreshedAttempt.answers || []) {
+            if (storedAnswer.selectedChoice) {
+                mergedAnswers[storedAnswer.questionId] = storedAnswer.selectedChoice;
+            }
+        }
+        for (const [questionId, selectedChoice] of Object.entries(data.answers || {})) {
+            mergedAnswers[questionId] = String(selectedChoice || '').trim().toUpperCase();
+        }
+
         let correctCount = 0;
         for (const question of refreshedAttempt.exam.questions) {
-            const normalizedChoice = String(data.answers[question.id] || '').toUpperCase();
-            if (normalizedChoice === question.correctChoice) {
+            const normalizedChoice = String(mergedAnswers[question.id] || '').trim().toUpperCase();
+            if (normalizedChoice === String(question.correctChoice || '').toUpperCase()) {
                 correctCount++;
             }
         }
@@ -775,9 +775,9 @@ export class AttemptService {
                 if (!this.validChoices.has(normalizedChoice)) continue;
                 const existingAnswer = refreshedAttempt.answers.find((answer) => answer.questionId === questionId);
                 const clientViewedAtRaw = data.answerMeta?.[questionId]?.viewedAt;
-                const clientViewedAt = this.parseClientViewedAt(clientViewedAtRaw, refreshedAttempt.startedAt);
+                const clientViewedAt = this.parseClientTimestamp(clientViewedAtRaw, refreshedAttempt.startedAt);
                 const clientAnsweredAtRaw = data.answerMeta?.[questionId]?.answeredAt;
-                const clientAnsweredAt = this.parseClientAnsweredAt(clientAnsweredAtRaw, refreshedAttempt.startedAt);
+                const clientAnsweredAt = this.parseClientTimestamp(clientAnsweredAtRaw, refreshedAttempt.startedAt);
                 const clientElapsedSecondsRaw = data.answerMeta?.[questionId]?.elapsedSeconds;
                 const clientElapsedSeconds = this.parseClientElapsedSeconds(clientElapsedSecondsRaw);
                 const viewedAt = this.resolveViewedAt(existingAnswer, clientViewedAt);
@@ -957,9 +957,9 @@ export class AttemptService {
                     if (!this.validChoices.has(normalizedChoice)) continue;
                     const existingAnswer = latestAttempt.answers.find((answer) => answer.questionId === questionId);
                     const clientViewedAtRaw = data.answerMeta?.[questionId]?.viewedAt;
-                    const clientViewedAt = this.parseClientViewedAt(clientViewedAtRaw, latestAttempt.startedAt);
+                    const clientViewedAt = this.parseClientTimestamp(clientViewedAtRaw, latestAttempt.startedAt);
                     const clientAnsweredAtRaw = data.answerMeta?.[questionId]?.answeredAt;
-                    const clientAnsweredAt = this.parseClientAnsweredAt(clientAnsweredAtRaw, latestAttempt.startedAt);
+                    const clientAnsweredAt = this.parseClientTimestamp(clientAnsweredAtRaw, latestAttempt.startedAt);
                     const clientElapsedSecondsRaw = data.answerMeta?.[questionId]?.elapsedSeconds;
                     const clientElapsedSeconds = this.parseClientElapsedSeconds(clientElapsedSecondsRaw);
                     const viewedAt = this.resolveViewedAt(existingAnswer, clientViewedAt);

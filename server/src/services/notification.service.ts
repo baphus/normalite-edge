@@ -135,7 +135,17 @@ export class NotificationService {
             where: {
                 role: 'REVIEWEE',
                 status: 'ACTIVE',
-                programTrack: { in: normalized },
+                OR: [
+                    { programTrack: { in: normalized } },
+                    {
+                        track: {
+                            OR: normalized.flatMap((label) => [
+                                { name: { equals: label, mode: 'insensitive' as const } },
+                                { code: { equals: label, mode: 'insensitive' as const } },
+                            ]),
+                        },
+                    },
+                ],
                 ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
             },
             select: { id: true },

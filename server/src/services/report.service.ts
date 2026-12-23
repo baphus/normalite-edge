@@ -265,6 +265,8 @@ export class ReportService {
                         },
                         attempts: {
                             where: {
+                                status: 'SUBMITTED',
+                                attemptNo: 1,
                                 ...(filters.startDate || filters.endDate
                                     ? {
                                         submittedAt: {

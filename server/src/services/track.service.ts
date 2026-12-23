@@ -120,14 +120,13 @@ export class TrackService {
                 throw ApiError.notFound('Program not found');
             }
 
-            await this.ensureUniqueTrack(tx, normalized, trackId);
+            const nextCode = data.code !== undefined ? normalized.code : existing.code;
+            const payload = { name: normalized.name, code: nextCode };
+            await this.ensureUniqueTrack(tx, payload, trackId);
 
             const updated = await tx.track.update({
                 where: { id: trackId },
-                data: {
-                    name: normalized.name,
-                    code: normalized.code,
-                },
+                data: payload,
                 select: {
                     id: true,
                     name: true,
@@ -139,7 +138,7 @@ export class TrackService {
             });
 
             const aliases = Array.from(new Set([existing.name, existing.code].filter(Boolean) as string[]));
-            const hasLabelChange = existing.name !== normalized.name || (existing.code || null) !== normalized.code;
+            const hasLabelChange = existing.name !== payload.name || (existing.code || null) !== payload.code;
 
             if (hasLabelChange) {
                 await tx.user.updateMany({

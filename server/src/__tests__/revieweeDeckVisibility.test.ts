@@ -69,6 +69,15 @@ describe('buildDeckListWhere — reviewee scoping', () => {
         assert.equal(where.visibility, 'PUBLISHED');
     });
 
+    it('forces PUBLISHED for a reviewee even when a different visibility is requested', () => {
+        const where = buildDeckListWhere({
+            revieweeOnlyPublished: true,
+            revieweeTrackId: REVIEWEE_TRACK,
+            visibility: 'DRAFT',
+        });
+        assert.equal(where.visibility, 'PUBLISHED');
+    });
+
     it('applies the track restriction for a reviewee with a track', () => {
         const where = buildDeckListWhere({ revieweeOnlyPublished: true, revieweeTrackId: REVIEWEE_TRACK });
         const filter = trackFilterOf(where);

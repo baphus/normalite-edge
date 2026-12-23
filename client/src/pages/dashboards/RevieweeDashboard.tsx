@@ -56,18 +56,22 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
         });
     };
 
+    // Conference startAt/endAt store the chosen wall-clock time as UTC.
+    const utcDateKey = (d: Date) => d.toISOString().slice(0, 10);
+
     const formatDateRange = (startAt: string, endAt: string) => {
         const start = new Date(startAt);
         const end = new Date(endAt);
-        const sameDay = start.toDateString() === end.toDateString();
+        const sameDay = utcDateKey(start) === utcDateKey(end);
         if (sameDay) {
-            return `${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} - ${end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+            return `${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}, ${start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} - ${end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })}`;
         }
-        return `${start.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} - ${end.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+        return `${start.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} - ${end.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })}`;
     };
 
+    const todayDateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const isTodaySession = (startAt: string) =>
-        new Date(startAt).toDateString() === today.toDateString();
+        utcDateKey(new Date(startAt)) === todayDateKey;
 
     const [quote, setQuote] = useState({
         text: 'Small, focused practice sessions add up.',

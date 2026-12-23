@@ -15,6 +15,7 @@ import SectionBreakdown, { type SectionData } from '@/components/exam/SectionBre
 import QuestionReview, { type ReviewQuestion, type SectionInfo } from '@/components/exam/QuestionReview';
 import WhatNextCTAs, { type SectionTier } from '@/components/exam/WhatNextCTAs';
 import { getScoreTrend, getTierLabel, type ScoreTrendPoint } from '@/lib/examTheme';
+import { exportAttemptReportToPdf } from '@/lib/examReportExport';
 import api from '@/lib/axios';
 import { useStreakContext } from '@/contexts/StreakContext';
 import { useCurrentTime } from '@/hooks/useCurrentTime';
@@ -469,10 +470,36 @@ const ExamResultPage: React.FC = () => {
 
     const handleRetake = () => navigate(`/exams/${id}/take`);
 
-    // The per-attempt PDF report export is out of scope for this assembly —
-    // see the WhatNextCTAs props contract.
-    // TODO(T8): wire the actual PDF export here.
-    const handleDownloadReport = () => {};
+    const handleDownloadReport = async () => {
+        if (!result) return;
+        try {
+            await exportAttemptReportToPdf({
+                examTitle: result.exam?.title || 'Exam Result',
+                attemptNo,
+                submittedAt: result.submittedAt,
+                timeSpentSeconds: result.timeSpentSeconds,
+                percentage: score,
+                stats: result.stats ?? null,
+                sections: sectionData.map((section) => ({
+                    name: section.name,
+                    total: section.total,
+                    correct: section.correct,
+                })),
+                questions: questions.map((question) => ({
+                    orderNo: question.orderNo,
+                    section: question.section,
+                    questionText: question.text,
+                    choices: question.options,
+                    userChoice: question.userAnswer,
+                    correctChoice: question.correctAnswer,
+                    isCorrect: question.userAnswer === question.correctAnswer,
+                    rationalization: question.rationalization,
+                })),
+            });
+        } catch (error) {
+            console.error('Failed to export attempt report', error);
+        }
+    };
 
     const resultDate = result?.submittedAt ? new Date(result.submittedAt).toLocaleString() : 'N/A';
     const feedbackScheduleEnd = result?.scheduleEnd ?? result?.exam?.scheduleEnd;

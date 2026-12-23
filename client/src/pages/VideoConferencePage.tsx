@@ -139,10 +139,10 @@ const mapSession = (s: RawSession): Session => {
         recordingLink: s.recordingLink,
         scheduledDate,
         startTime: startAt
-            ? `${startAt.getHours().toString().padStart(2, '0')}:${startAt.getMinutes().toString().padStart(2, '0')}`
+            ? `${startAt.getUTCHours().toString().padStart(2, '0')}:${startAt.getUTCMinutes().toString().padStart(2, '0')}`
             : normalizeTime(s.startTime),
         endTime: endAt
-            ? `${endAt.getHours().toString().padStart(2, '0')}:${endAt.getMinutes().toString().padStart(2, '0')}`
+            ? `${endAt.getUTCHours().toString().padStart(2, '0')}:${endAt.getUTCMinutes().toString().padStart(2, '0')}`
             : normalizeTime(s.endTime),
         programTrack: s.programTrack ?? s.program_track ?? null,
         creator: s.creator,

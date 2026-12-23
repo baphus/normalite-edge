@@ -9,6 +9,7 @@ const imageUrlSchema = z
         message: 'Image must be an http(s) URL or data:image value',
     });
 const examQuestionSchema = z.object({
+    id: z.string().uuid().optional(),
     text: requiredTrimmedString('Question text'),
     choices: z.tuple([
         requiredTrimmedString('Choice A'),

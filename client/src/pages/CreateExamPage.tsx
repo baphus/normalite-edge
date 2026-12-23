@@ -56,6 +56,8 @@ import { uploadQuestionImageFromEvent } from '@/lib/questionImage';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface TrackOption {
     id: string;
     name: string;
@@ -644,6 +646,7 @@ const CreateExamPage: React.FC = () => {
             .map((track) => track.id);
 
         const preparedQuestions = questionsWithContent.map((question) => ({
+            ...(UUID_PATTERN.test(question.id) ? { id: question.id } : {}),
             text: question.text.trim(),
             imageUrl: question.imageUrl?.trim() || undefined,
             choices: question.options.map((option) => option.trim()),

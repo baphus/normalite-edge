@@ -7,8 +7,14 @@ export class SessionService {
     private combineDateTime(date: Date, hhmm: string) {
         const [hour, minute] = hhmm.split(':').map((v) => Number(v));
         const value = new Date(date);
-        value.setHours(hour || 0, minute || 0, 0, 0);
+        // scheduledDate carries the chosen calendar date as UTC midnight, so
+        // set the time in UTC too — independent of the server's timezone.
+        value.setUTCHours(hour || 0, minute || 0, 0, 0);
         return value;
+    }
+
+    private toTimeString(date: Date) {
+        return `${date.getUTCHours().toString().padStart(2, '0')}:${date.getUTCMinutes().toString().padStart(2, '0')}`;
     }
 
     async listSessions(params: {
@@ -42,8 +48,8 @@ export class SessionService {
             ...session,
             createdBy: session.hostId,
             scheduledDate: session.startAt,
-            startTime: `${session.startAt.getHours().toString().padStart(2, '0')}:${session.startAt.getMinutes().toString().padStart(2, '0')}`,
-            endTime: `${session.endAt.getHours().toString().padStart(2, '0')}:${session.endAt.getMinutes().toString().padStart(2, '0')}`,
+            startTime: this.toTimeString(session.startAt),
+            endTime: this.toTimeString(session.endAt),
             creator: {
                 ...session.host,
                 name: `${session.host.firstName} ${session.host.lastName}`.trim(),
@@ -82,6 +88,12 @@ export class SessionService {
         programTrack?: string;
         createdBy: string;
     }) {
+        const startAt = this.combineDateTime(data.scheduledDate, data.startTime);
+        const endAt = this.combineDateTime(data.scheduledDate, data.endTime);
+        if (endAt <= startAt) {
+            throw ApiError.badRequest('End time must be after start time');
+        }
+
         const session = await prisma.conference.create({
             data: {
                 title: data.title,
@@ -89,8 +101,8 @@ export class SessionService {
                 meetingLink: data.meetingLink,
                 recordingLink: data.recordingLink,
                 hostId: data.createdBy,
-                startAt: this.combineDateTime(data.scheduledDate, data.startTime),
-                endAt: this.combineDateTime(data.scheduledDate, data.endTime),
+                startAt,
+                endAt,
                 programTrack: data.programTrack,
             },
             include: { host: { select: { id: true, firstName: true, lastName: true, email: true, profilePicture: true } } },
@@ -128,12 +140,21 @@ export class SessionService {
             throw ApiError.forbidden('You can only edit sessions you created');
         }
 
-        const startAt = data.scheduledDate && data.startTime
-            ? this.combineDateTime(data.scheduledDate, data.startTime)
+        const startAt = data.scheduledDate || data.startTime
+            ? this.combineDateTime(
+                data.scheduledDate ?? session.startAt,
+                data.startTime ?? this.toTimeString(session.startAt),
+            )
             : undefined;
-        const endAt = data.scheduledDate && data.endTime
-            ? this.combineDateTime(data.scheduledDate, data.endTime)
+        const endAt = data.scheduledDate || data.endTime
+            ? this.combineDateTime(
+                data.scheduledDate ?? session.endAt,
+                data.endTime ?? this.toTimeString(session.endAt),
+            )
             : undefined;
+        if ((endAt ?? session.endAt) <= (startAt ?? session.startAt)) {
+            throw ApiError.badRequest('End time must be after start time');
+        }
 
         const updated = await prisma.conference.update({
             where: { id },
