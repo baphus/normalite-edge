@@ -1,34 +1,23 @@
-import { act, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import type { ComponentProps } from 'react';
 import TimerHeader from '@/components/exam/TimerHeader';
 
 type TimerHeaderProps = ComponentProps<typeof TimerHeader>;
 
-const NOW = new Date('2026-01-01T00:00:00.000Z');
-
 const makeProps = (overrides: Partial<TimerHeaderProps> = {}): TimerHeaderProps => ({
-    endsAt: new Date(NOW.getTime() + 3600 * 1000).toISOString(),
+    remainingSeconds: 3600,
+    totalSeconds: 3600,
+    timerWarning: null,
     examTitle: 'Mock Exam 3',
     subject: 'Professional Education',
     sectionLabel: 'Section A (3/5)',
     saveStatus: 'saved',
     isOnline: true,
-    onTimeUp: vi.fn(),
     ...overrides,
 });
 
 describe('TimerHeader', () => {
-    beforeEach(() => {
-        vi.useFakeTimers();
-        vi.setSystemTime(NOW);
-    });
-
-    afterEach(() => {
-        vi.clearAllTimers();
-        vi.useRealTimers();
-    });
-
     it('renders the exam title and subject', () => {
         render(<TimerHeader {...makeProps()} />);
 
@@ -43,11 +32,7 @@ describe('TimerHeader', () => {
     });
 
     it('formats the remaining time as MM:SS below one hour', () => {
-        render(
-            <TimerHeader
-                {...makeProps({ endsAt: new Date(NOW.getTime() + 3599 * 1000).toISOString() })}
-            />,
-        );
+        render(<TimerHeader {...makeProps({ remainingSeconds: 3599 })} />);
 
         expect(screen.getByText('59:59')).toBeInTheDocument();
     });
@@ -59,12 +44,16 @@ describe('TimerHeader', () => {
         expect(timer).toHaveAttribute('aria-label', 'Time remaining: 01:00:00');
     });
 
-    it('renders an aria-live region for time warnings', () => {
-        render(<TimerHeader {...makeProps()} />);
+    it('renders an aria-live region and announces the provided warning', () => {
+        const { rerender } = render(<TimerHeader {...makeProps()} />);
 
         const liveRegion = screen.getByTestId('timer-live-region');
         expect(liveRegion).toHaveAttribute('aria-live', 'polite');
         expect(liveRegion).toHaveClass('sr-only');
+        expect(liveRegion).toBeEmptyDOMElement();
+
+        rerender(<TimerHeader {...makeProps({ timerWarning: '5 minutes remaining' })} />);
+        expect(screen.getByText('5 minutes remaining')).toBeInTheDocument();
     });
 
     it('shows the save status indicator', () => {
@@ -81,72 +70,16 @@ describe('TimerHeader', () => {
         expect(screen.getByText('Offline')).toBeInTheDocument();
     });
 
-    it('announces the 5-minute warning through the aria-live region', () => {
-        render(<TimerHeader {...makeProps()} />);
-
-        act(() => {
-            vi.advanceTimersByTime(3300 * 1000);
-        });
-
-        expect(screen.getByText('5 minutes remaining')).toBeInTheDocument();
-    });
-
-    it('announces the 30-second warning through the aria-live region', () => {
-        render(<TimerHeader {...makeProps()} />);
-
-        act(() => {
-            vi.advanceTimersByTime(3570 * 1000);
-        });
-
-        expect(screen.getByText('30 seconds remaining')).toBeInTheDocument();
-    });
-
-    it('clears the aria-live warning after three seconds', () => {
-        render(<TimerHeader {...makeProps()} />);
-
-        act(() => {
-            vi.advanceTimersByTime(3300 * 1000);
-        });
-        expect(screen.getByText('5 minutes remaining')).toBeInTheDocument();
-
-        act(() => {
-            vi.advanceTimersByTime(3000);
-        });
-        expect(screen.queryByText('5 minutes remaining')).not.toBeInTheDocument();
-    });
-
     it('switches the ring to amber below 20% time remaining', () => {
-        const { container } = render(<TimerHeader {...makeProps()} />);
-
-        act(() => {
-            vi.advanceTimersByTime(2900 * 1000);
-        });
+        const { container } = render(<TimerHeader {...makeProps({ remainingSeconds: 600, totalSeconds: 3600 })} />);
 
         expect(container.querySelector('circle.stroke-amber-500')).toBeInTheDocument();
     });
 
-    it('fires onTimeUp when the countdown reaches zero', () => {
-        const onTimeUp = vi.fn();
-        render(<TimerHeader {...makeProps({ onTimeUp })} />);
+    it('renders an empty ring at zero remaining without triggering work', () => {
+        render(<TimerHeader {...makeProps({ remainingSeconds: 0, totalSeconds: 3600 })} />);
 
-        act(() => {
-            vi.advanceTimersByTime(3600 * 1000 + 500);
-        });
-
-        expect(onTimeUp).toHaveBeenCalledTimes(1);
-    });
-
-    it('catches the timer up when the tab becomes visible again', () => {
-        render(<TimerHeader {...makeProps()} />);
-
-        // jsdom always reports the tab visible, so simulate a throttled hidden
-        // period by jumping the clock forward, then returning to the tab.
-        vi.setSystemTime(new Date(NOW.getTime() + 1200 * 1000));
-
-        act(() => {
-            document.dispatchEvent(new Event('visibilitychange'));
-        });
-
-        expect(screen.getByText('40:00')).toBeInTheDocument();
+        expect(screen.getByText('00:00')).toBeInTheDocument();
+        expect(screen.getByRole('timer')).toHaveAttribute('aria-label', 'Time remaining: 00:00');
     });
 });

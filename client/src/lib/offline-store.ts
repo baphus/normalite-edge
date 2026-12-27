@@ -68,6 +68,8 @@ export interface StoredDeck extends DeckCache {
     cacheKey: string;
 }
 
+export type StudySessionMode = 'VIEW' | 'FLASHCARDS' | 'QUIZ';
+
 export interface DeckProgress {
     deckId: string;
     cardsViewed: number;
@@ -75,6 +77,8 @@ export interface DeckProgress {
     lastAccessed: number;
     /** Question count of the deck at sync time — required by the session-save payload. */
     totalItems?: number;
+    /** Session mode from the route so a synced session resumes the right mode. */
+    mode?: StudySessionMode;
 }
 
 export interface StoredDeckProgress extends DeckProgress {

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Brain, WifiOff } from 'lucide-react';
-import api from '@/lib/axios';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,7 +15,7 @@ import {
 import { CollectionEmpty } from '@/components/manage/CollectionState';
 import { useDeckCache } from '@/hooks/useDeckCache';
 import { useAuth } from '@/contexts/AuthContext';
-import type { DeckCache } from '@/lib/offline-store';
+import { loadStudyDeck } from '@/lib/offlineStudy';
 
 interface DeckQuestion {
     id: string;
@@ -83,16 +82,11 @@ const RevieweeMaterialViewPage: React.FC = () => {
     const [studyModalOpen, setStudyModalOpen] = useState(false);
     const [shuffle, setShuffle] = useState(false);
 
-    const { cachedDeck, cacheDeck, isOffline } = useDeckCache(id, user?.id);
+    const { isOffline } = useDeckCache(id, user?.id);
 
-    // The fetch effect must not re-run when the cache or connectivity state
-    // settles — those are only consulted in the catch branch — so read them
-    // through refs.
-    const cachedDeckRef = useRef<DeckCache | null>(null);
+    // The fetch effect must not re-run when connectivity settles, so read it
+    // through a ref.
     const isOfflineRef = useRef(isOffline);
-    useEffect(() => {
-        cachedDeckRef.current = cachedDeck;
-    }, [cachedDeck]);
     useEffect(() => {
         isOfflineRef.current = isOffline;
     }, [isOffline]);
@@ -113,47 +107,21 @@ const RevieweeMaterialViewPage: React.FC = () => {
                 setLoading(true);
                 setError('');
                 setFromCache(false);
-                return api.get(`/decks/${id}?questions=true`);
+                return loadStudyDeck<DeckView>(id, user?.id, isOfflineRef.current);
             })
-            .then(async (response) => {
-                const data = (response.data?.data || null) as DeckView | null;
-                setDeck(data);
-
-                // Persist the fresh copy for the next outage. Exam content is never
-                // cached; study decks are, so offline review stays possible.
-                if (data) {
-                    await cacheDeck({
-                        id: data.id,
-                        title: data.title,
-                        description: data.description,
-                        subject: undefined,
-                        category: data.category,
-                        visibility: data.visibility,
-                        tracks: data.tracks,
-                        program_track: data.program_track,
-                        creator: data.creator,
-                        createdAt: data.createdAt ?? undefined,
-                        questions: data.questions,
-                        cachedAt: Date.now(),
-                    });
-                }
+            .then(({ deck: loadedDeck, fromCache: cached }) => {
+                setDeck(loadedDeck);
+                setFromCache(cached);
             })
             .catch((loadErr) => {
                 console.error('Failed to load reviewee material details', loadErr);
-                // The cache exists precisely for this moment. Show it when offline
-                // rather than an error the reviewee cannot act on.
-                if (isOfflineRef.current && cachedDeckRef.current) {
-                    setDeck(cachedDeckRef.current as DeckView);
-                    setFromCache(true);
-                } else {
-                    setError('Unable to load material details right now.');
-                    setDeck(null);
-                }
+                setError('Unable to load material details right now.');
+                setDeck(null);
             })
             .finally(() => {
                 setLoading(false);
             });
-    }, [id, cacheDeck]);
+    }, [id, user?.id]);
 
     useEffect(() => {
         void loadDeck();

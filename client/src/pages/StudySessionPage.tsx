@@ -11,55 +11,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import ConfettiCelebration from '@/components/ConfettiCelebration';
-import { saveDeckProgress, type DeckProgress } from '@/lib/offline-store';
-import { queueProgress } from '@/lib/offline-sync';
+import { saveDeckProgress, type DeckCache, type DeckProgress } from '@/lib/offline-store';
+import { loadStudyDeck, queueProgress, toStudySessionMode } from '@/lib/offlineStudy';
 import { useDeckCache } from '@/hooks/useDeckCache';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStreakContext } from '@/contexts/StreakContext';
+import { normalizeQuestionPayload } from '@/lib/normalizeQuestion';
 import api from '@/lib/axios';
 import FlashcardMode from './study/FlashcardMode';
 import QuizMode from './study/QuizMode';
 import { OPTION_LABELS, shuffleArray } from './study/types';
 import type { StudyItem } from './study/types';
-
-interface DeckQuestionOptions {
-    A?: unknown;
-    a?: unknown;
-    B?: unknown;
-    b?: unknown;
-    C?: unknown;
-    c?: unknown;
-    D?: unknown;
-    d?: unknown;
-}
-
-interface DeckQuestion {
-    id?: string;
-    orderNo?: number | null;
-    order_no?: number | null;
-    questionText?: string | null;
-    question_text?: string | null;
-    imageUrl?: string | null;
-    image_url?: string | null;
-    rationalization?: string | null;
-    answerText?: string | null;
-    correctChoice?: string | null;
-    correct_choice?: string | null;
-    options?: DeckQuestionOptions | unknown[] | null;
-    choiceA?: string | null;
-    choice_a?: string | null;
-    choiceB?: string | null;
-    choice_b?: string | null;
-    choiceC?: string | null;
-    choice_c?: string | null;
-    choiceD?: string | null;
-    choice_d?: string | null;
-}
-
-interface StudyDeckResponse {
-    title?: string | null;
-    questions?: DeckQuestion[] | null;
-}
 
 const StudySessionPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -69,6 +31,10 @@ const StudySessionPage: React.FC = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
     const { isOffline } = useDeckCache(id, user?.id);
+    const isOfflineRef = useRef(isOffline);
+    useEffect(() => {
+        isOfflineRef.current = isOffline;
+    }, [isOffline]);
     const { refetchStreak } = useStreakContext();
     const [showConfetti, setShowConfetti] = useState(false);
 
@@ -92,7 +58,7 @@ const StudySessionPage: React.FC = () => {
 
     const isStudyMode = mode === 'study';
     // Map the route mode to the server's DeckSessionMode enum.
-    const sessionMode = mode === 'study' ? 'VIEW' : mode.toUpperCase();
+    const sessionMode = toStudySessionMode(mode);
     // The cards currently being studied. A "review again" round overrides the
     // full deck with the (shuffled) subset marked for review.
     const sessionItems = reviewOnlyItems ?? items;
@@ -126,49 +92,19 @@ const StudySessionPage: React.FC = () => {
         const fetchDeck = async () => {
             try {
                 if (!id) { setItems([]); setLoading(false); return; }
-                const response = await api.get(`/decks/${id}?questions=true`);
-                const deck = (response.data?.data ?? {}) as StudyDeckResponse;
-                setDeckTitle(deck.title ?? '');
-                const questions = deck.questions || [];
-                questions.sort((a, b) => (a.orderNo ?? a.order_no ?? 0) - (b.orderNo ?? b.order_no ?? 0));
-                const formattedItems: StudyItem[] = questions.map((q) => {
-                    const optionObject = q.options && typeof q.options === 'object' && !Array.isArray(q.options)
-                        ? (q.options as DeckQuestionOptions)
-                        : null;
-
-                    const arrayOptions = Array.isArray(q.options) ? q.options : [];
-
-                    const rawOptions = [
-                        q.choiceA ?? q.choice_a ?? optionObject?.A ?? optionObject?.a ?? arrayOptions[0],
-                        q.choiceB ?? q.choice_b ?? optionObject?.B ?? optionObject?.b ?? arrayOptions[1],
-                        q.choiceC ?? q.choice_c ?? optionObject?.C ?? optionObject?.c ?? arrayOptions[2],
-                        q.choiceD ?? q.choice_d ?? optionObject?.D ?? optionObject?.d ?? arrayOptions[3],
-                    ].map((opt) => (typeof opt === 'string' ? opt.trim() : ''));
-
-                    let options = rawOptions.filter((opt) => opt.length > 0);
-                    if (options.length === 0 && q.answerText) {
-                        options = [String(q.answerText)];
-                    }
-
-                    const correctChoiceRaw = String(q.correctChoice ?? q.correct_choice ?? '').trim().toUpperCase();
-                    let answerIndex = ['A', 'B', 'C', 'D'].indexOf(correctChoiceRaw);
-
-                    if (answerIndex < 0 && q.answerText && options.length > 0) {
-                        const fallbackIdx = options.findIndex(
-                            (opt) => opt.toLowerCase() === String(q.answerText).trim().toLowerCase()
-                        );
-                        answerIndex = fallbackIdx >= 0 ? fallbackIdx : 0;
-                    }
-
-                    return {
-                        id: q.id ?? '',
-                        question: q.questionText ?? q.question_text ?? 'Untitled question',
-                        imageUrl: q.imageUrl ?? q.image_url ?? null,
-                        options,
-                        answer: answerIndex >= 0 ? answerIndex : 0,
-                        rationalization: q.rationalization || 'No explanation provided.',
-                    };
-                });
+                const { deck } = await loadStudyDeck<DeckCache>(id, user?.id, isOfflineRef.current);
+                setDeckTitle(deck?.title ?? '');
+                const questions = (deck?.questions || [])
+                    .map((question) => normalizeQuestionPayload(question))
+                    .sort((a, b) => a.orderNo - b.orderNo);
+                const formattedItems: StudyItem[] = questions.map((question) => ({
+                    id: question.id,
+                    question: question.text || 'Untitled question',
+                    imageUrl: question.imageUrl,
+                    options: question.choices,
+                    answer: question.answer,
+                    rationalization: question.rationalization || 'No explanation provided.',
+                }));
                 setItems(formattedItems);
             } catch (error) {
                 console.error('Failed to fetch study deck', error);
@@ -177,7 +113,7 @@ const StudySessionPage: React.FC = () => {
             }
         };
         fetchDeck();
-    }, [id]);
+    }, [id, user?.id]);
 
     // Start a deck session on the server so completion can be recorded for
     // streaks. Best-effort: only when online, and never for an empty deck or a
@@ -243,6 +179,7 @@ const StudySessionPage: React.FC = () => {
             cardsViewed,
             completion: Math.min(100, Math.round((cardsViewed / items.length) * 100)),
             lastAccessed: Date.now(),
+            mode: sessionMode,
         };
         try {
             await saveDeckProgress(userId, progress);
@@ -256,7 +193,7 @@ const StudySessionPage: React.FC = () => {
                 // Local read-model is already stored; sync catches up when back online.
             }
         }
-    }, [id, user, items.length, isOffline]);
+    }, [id, user, items.length, isOffline, sessionMode]);
 
     // Record progress whenever a new card becomes active. Review rounds are
     // skipped: the full-deck progress was already recorded on the primary run.
@@ -269,11 +206,10 @@ const StudySessionPage: React.FC = () => {
     // minimal (no confetti); only quiz completion celebrates.
     useEffect(() => {
         if (showResults) {
-            refetchStreak();
             // Tell the server the session is complete so the streak increments.
-            // Fire-and-forget: the streak fetch already happens optimistically,
-            // and a failed end call must not block the results screen. Only the
-            // primary run ends the session — review rounds must not re-end it.
+            // Refresh only after the recording call lands; a failed end call must
+            // not block the results screen. Only the primary run ends the session
+            // — review rounds must not re-end it.
             if (sessionId && !isOffline && !reviewOnlyItems) {
                 const payloadItems = items.map((item, idx) => {
                     const selected = userAnswers[idx];
@@ -294,6 +230,8 @@ const StudySessionPage: React.FC = () => {
                     // tz: client's UTC offset in minutes (e.g. -480 for UTC+8). The
                     // server uses it to record the streak on the user's local date.
                     params: { tz: new Date().getTimezoneOffset() },
+                }).then(() => {
+                    void refetchStreak();
                 }).catch((error) => {
                     console.error('Failed to end deck session', error);
                 });

@@ -4,7 +4,8 @@ import { ApiError } from '../utils/ApiError';
 import { cloudinaryService } from './cloudinary.service';
 import { notificationService } from './notification.service';
 import { streakService } from './streak.service';
-import { buildDeckListWhere, buildTrackVisibilityFilter, isTrackVisible } from './revieweeVisibility';
+import { buildDeckListWhere } from './revieweeVisibility';
+import { resolveUserTrackScope } from './trackScoping';
 
 export class DeckService {
     private normalizeDeck(deck: any) {
@@ -61,14 +62,9 @@ export class DeckService {
         const limit = params.limit || 20;
         const skip = (page - 1) * limit;
 
-        let revieweeTrackId: string | null = null;
-        if (params.revieweeOnlyPublished && params.revieweeId) {
-            const reviewee = await prisma.user.findUnique({
-                where: { id: params.revieweeId },
-                select: { trackId: true },
-            });
-            revieweeTrackId = reviewee?.trackId ?? null;
-        }
+        const revieweeTrackId = params.revieweeOnlyPublished && params.revieweeId
+            ? (await resolveUserTrackScope(params.revieweeId)).trackId
+            : null;
 
         const where = buildDeckListWhere({
             subject: params.subject,
@@ -110,12 +106,9 @@ export class DeckService {
         // list endpoint applies: published, and in their track (or untracked).
         const where: Prisma.StudyDeckWhereInput = { id };
         if (requester?.role === 'REVIEWEE') {
-            const reviewee = await prisma.user.findUnique({
-                where: { id: requester.userId },
-                select: { trackId: true },
-            });
+            const trackScope = await resolveUserTrackScope(requester.userId);
             where.visibility = 'PUBLISHED';
-            where.AND = [buildTrackVisibilityFilter(reviewee?.trackId)];
+            where.AND = [trackScope.visibilityFilter];
         }
 
         const deck = await prisma.studyDeck.findFirst({
@@ -448,11 +441,8 @@ export class DeckService {
             throw ApiError.forbidden('Study deck is not published');
         }
 
-        const reviewee = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { trackId: true },
-        });
-        if (!isTrackVisible(deck.trackLinks, reviewee?.trackId)) {
+        const trackScope = await resolveUserTrackScope(userId);
+        if (!trackScope.isVisible(deck.trackLinks)) {
             throw ApiError.forbidden('This study deck is not available for your program');
         }
 
@@ -701,9 +691,11 @@ export class DeckService {
         const viewedInSession = (session?.items ?? []).filter((item) => item.wasViewed).length;
         const viewedItems = Math.max(viewedInPayload, viewedInSession);
 
-        if (data.status === 'COMPLETED' && viewedItems > 0) {
-            streakService.recordActivity(userId, 'DECK_SESSION', timezoneOffsetMinutes).catch((err) => console.error('[streak] DECK_SESSION recordActivity failed:', err));
-        }
+        streakService.recordDeckSessionIfCompleted(
+            userId,
+            { status: data.status, viewedItems },
+            timezoneOffsetMinutes,
+        );
 
         return this.getDeckSession(sessionId, userId, 'REVIEWEE');
     }

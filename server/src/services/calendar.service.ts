@@ -1,5 +1,5 @@
 import prisma from '../config/db';
-import { buildTrackVisibilityFilter } from './revieweeVisibility';
+import { resolveUserTrackScope } from './trackScoping';
 
 export interface CalendarEvent {
     id: string;
@@ -30,14 +30,8 @@ export class CalendarService {
 
         const events: CalendarEvent[] = [];
 
-        const reviewee = role === 'REVIEWEE'
-            ? await prisma.user.findUnique({
-                where: { id: userId },
-                select: {
-                    trackId: true,
-                    track: { select: { name: true, code: true } },
-                },
-            })
+        const trackScope = role === 'REVIEWEE'
+            ? await resolveUserTrackScope(userId)
             : null;
 
         // ── Exams (scheduleStart / scheduleEnd) ──────────────────────
@@ -54,7 +48,7 @@ export class CalendarService {
 
         if (role === 'REVIEWEE') {
             examWhere['status'] = 'LIVE';
-            (examWhere.AND as unknown[]).push(buildTrackVisibilityFilter(reviewee?.trackId));
+            (examWhere.AND as unknown[]).push(trackScope!.visibilityFilter);
         }
 
         const exams = await prisma.exam.findMany({
@@ -128,16 +122,9 @@ export class CalendarService {
             : [];
         const hostById = new Map(hosts.map(h => [h.id, h]));
 
-        const trackLabels = [reviewee?.track?.name, reviewee?.track?.code]
-            .filter(Boolean)
-            .map((label) => String(label).trim().toLowerCase());
-
         for (const conf of conferences) {
-            if (role === 'REVIEWEE') {
-                const requiredTrack = conf.programTrack?.trim();
-                if (requiredTrack && !trackLabels.includes(requiredTrack.toLowerCase())) {
-                    continue;
-                }
+            if (role === 'REVIEWEE' && !trackScope!.matchesProgramTrack(conf.programTrack)) {
+                continue;
             }
 
             const host = hostById.get(conf.hostId);

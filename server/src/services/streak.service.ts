@@ -17,11 +17,36 @@ import prisma from '../config/db';
  * `timezoneOffsetMinutes` follows the JS convention: minutes ahead of UTC
  * are negative (UTC+8 = -480).
  */
-function userLocalDate(timezoneOffsetMinutes: number): Date {
+function userLocalDate(timezoneOffsetMinutes: number, nowMs: number = Date.now()): Date {
     // Epoch ms are UTC; shifting by the user's offset gives their wall-clock
     // date when read back with UTC getters, independent of server timezone.
-    const local = new Date(Date.now() - timezoneOffsetMinutes * 60_000);
+    const local = new Date(nowMs - timezoneOffsetMinutes * 60_000);
     return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()));
+}
+
+export function computeNextStreak(
+    existing: { currentStreak: number; longestStreak: number; lastActiveDate: Date } | null,
+    todayMidnight: Date,
+) {
+    if (!existing) {
+        return { currentStreak: 1, longestStreak: 1 };
+    }
+
+    const lastActiveMidnight = new Date(Date.UTC(
+        existing.lastActiveDate.getUTCFullYear(),
+        existing.lastActiveDate.getUTCMonth(),
+        existing.lastActiveDate.getUTCDate(),
+    ));
+    const diffDays = Math.round((todayMidnight.getTime() - lastActiveMidnight.getTime()) / 86_400_000);
+
+    if (diffDays === 0) {
+        return { currentStreak: existing.currentStreak, longestStreak: existing.longestStreak };
+    }
+    if (diffDays === 1) {
+        const currentStreak = existing.currentStreak + 1;
+        return { currentStreak, longestStreak: Math.max(existing.longestStreak, currentStreak) };
+    }
+    return { currentStreak: 1, longestStreak: Math.max(existing.longestStreak, 1) };
 }
 
 export class StreakService {
@@ -79,8 +104,13 @@ export class StreakService {
      * Record a streak activity for a user.
      * Call this when: exam submitted, deck session completed, or daily question answered.
      */
-    async recordActivity(userId: string, activityType: 'DAILY_QUESTION' | 'DECK_SESSION' | 'EXAM_SUBMISSION', timezoneOffsetMinutes: number = 0) {
-        const todayMidnight = userLocalDate(timezoneOffsetMinutes);
+    async recordActivity(
+        userId: string,
+        activityType: 'DAILY_QUESTION' | 'DECK_SESSION' | 'EXAM_SUBMISSION',
+        timezoneOffsetMinutes: number = 0,
+        nowMs: number = Date.now(),
+    ) {
+        const todayMidnight = userLocalDate(timezoneOffsetMinutes, nowMs);
 
         // Atomically update the streak count AND register the activity day in a
         // single transaction. Order matters: `streak_days.user_id` has a FK to
@@ -93,13 +123,9 @@ export class StreakService {
                 where: { userId },
             });
 
-            let currentStreak: number;
-            let longestStreak: number;
+            const { currentStreak, longestStreak } = computeNextStreak(existing, todayMidnight);
 
             if (!existing) {
-                // First activity ever
-                currentStreak = 1;
-                longestStreak = 1;
                 await tx.userStreak.create({
                     data: {
                         userId,
@@ -109,30 +135,6 @@ export class StreakService {
                     },
                 });
             } else {
-                // Compute new streak
-                const lastActiveMidnight = new Date(Date.UTC(
-                    existing.lastActiveDate.getUTCFullYear(),
-                    existing.lastActiveDate.getUTCMonth(),
-                    existing.lastActiveDate.getUTCDate(),
-                ));
-                const diffDays = Math.round(
-                    (todayMidnight.getTime() - lastActiveMidnight.getTime()) / 86_400_000,
-                );
-
-                if (diffDays === 0) {
-                    // Same day — no change to streak count
-                    currentStreak = existing.currentStreak;
-                    longestStreak = existing.longestStreak;
-                } else if (diffDays === 1) {
-                    // Consecutive day
-                    currentStreak = existing.currentStreak + 1;
-                    longestStreak = Math.max(existing.longestStreak, currentStreak);
-                } else {
-                    // Gap — reset streak
-                    currentStreak = 1;
-                    longestStreak = Math.max(existing.longestStreak, 1);
-                }
-
                 await tx.userStreak.update({
                     where: { userId },
                     data: {
@@ -163,6 +165,34 @@ export class StreakService {
                 },
             });
         });
+    }
+
+    private recordActivityInBackground(
+        userId: string,
+        activityType: 'DAILY_QUESTION' | 'DECK_SESSION' | 'EXAM_SUBMISSION',
+        timezoneOffsetMinutes: number = 0,
+    ) {
+        this.recordActivity(userId, activityType, timezoneOffsetMinutes)
+            .catch((err) => console.error(`[streak] ${activityType} recordActivity failed:`, err));
+    }
+
+    recordDailyQuestion(userId: string, timezoneOffsetMinutes: number = 0) {
+        this.recordActivityInBackground(userId, 'DAILY_QUESTION', timezoneOffsetMinutes);
+    }
+
+    recordExamSubmission(userId: string, timezoneOffsetMinutes: number = 0) {
+        this.recordActivityInBackground(userId, 'EXAM_SUBMISSION', timezoneOffsetMinutes);
+    }
+
+    /** Deck sessions only count as activity when completed with at least one viewed item. */
+    recordDeckSessionIfCompleted(
+        userId: string,
+        result: { status?: string | null; viewedItems: number },
+        timezoneOffsetMinutes: number = 0,
+    ) {
+        if (result.status === 'COMPLETED' && result.viewedItems > 0) {
+            this.recordActivityInBackground(userId, 'DECK_SESSION', timezoneOffsetMinutes);
+        }
     }
 }
 

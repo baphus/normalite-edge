@@ -1,7 +1,8 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/db';
 import { ApiError } from '../utils/ApiError';
-import { buildTrackVisibilityFilter } from './revieweeVisibility';
+import { releasedAttemptWhere } from './resultRelease';
+import { resolveUserTrackScope } from './trackScoping';
 import { streakService } from './streak.service';
 
 type AttemptScoreRow = {
@@ -123,10 +124,7 @@ export class DashboardService {
         userId: string,
         questionId?: string,
     ): Promise<Prisma.ExamQuestionWhereInput> {
-        const user = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { trackId: true },
-        });
+        const trackScope = await resolveUserTrackScope(userId);
         const now = new Date();
 
         return {
@@ -136,7 +134,7 @@ export class DashboardService {
                 AND: [
                     { OR: [{ scheduleStart: null }, { scheduleStart: { lte: now } }] },
                     { OR: [{ scheduleEnd: null }, { scheduleEnd: { gt: now } }] },
-                    buildTrackVisibilityFilter(user?.trackId),
+                    trackScope.visibilityFilter,
                 ],
             },
         };
@@ -224,8 +222,7 @@ export class DashboardService {
         const normalizedChoice = selectedChoice.toUpperCase();
         const normalizedCorrect = question.correctChoice.toUpperCase();
 
-        // Record streak activity for daily question (fire-and-forget).
-        streakService.recordActivity(userId, 'DAILY_QUESTION', timezoneOffsetMinutes).catch((err) => console.error('[streak] DAILY_QUESTION recordActivity failed:', err));
+        streakService.recordDailyQuestion(userId, timezoneOffsetMinutes);
 
         return {
             questionId: question.id,
@@ -244,32 +241,16 @@ export class DashboardService {
      */
     async getRevieweeStats(userId: string) {
         const now = new Date();
-        const revieweeUser = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { trackId: true },
-        });
-        const trackId = revieweeUser?.trackId;
-        const releasedExamFilter: Prisma.ExamWhereInput = {
-            OR: [
-                { feedbackMode: 'IMMEDIATE' },
-                { scheduleEnd: null },
-                { scheduleEnd: { lte: now } },
-            ],
-        };
-        const releasedAttemptWhere: Prisma.AttemptWhereInput = {
-            userId,
-            status: 'SUBMITTED',
-            attemptNo: 1,
-            exam: releasedExamFilter,
-        };
+        const trackScope = await resolveUserTrackScope(userId);
+        const releasedWhere = releasedAttemptWhere(userId, now);
 
         const [attempts, totalExams, totalMaterials, upcomingSessions, recentAttempts, examAnswersAnswered, deckAnswersAnswered] = await Promise.all([
             prisma.attempt.findMany({
-                where: releasedAttemptWhere,
+                where: releasedWhere,
                 select: { score: true, percentage: true, exam: { select: { subject: true } } },
             }),
-            prisma.exam.count({ where: { status: 'LIVE', ...buildTrackVisibilityFilter(trackId) } }),
-            prisma.studyDeck.count({ where: { visibility: 'PUBLISHED', ...buildTrackVisibilityFilter(trackId) } }),
+            prisma.exam.count({ where: { status: 'LIVE', ...trackScope.visibilityFilter } }),
+            prisma.studyDeck.count({ where: { visibility: 'PUBLISHED', ...trackScope.visibilityFilter } }),
             prisma.conference.findMany({
                 where: { startAt: { gte: now } },
                 include: { host: { select: { firstName: true, lastName: true } } },
@@ -277,7 +258,7 @@ export class DashboardService {
                 take: 5,
             }),
             prisma.attempt.findMany({
-                where: releasedAttemptWhere,
+                where: releasedWhere,
                 include: { exam: { select: { id: true, title: true, subject: true, timeLimitMinutes: true } } },
                 orderBy: { submittedAt: 'desc' },
                 take: 4,
@@ -285,7 +266,7 @@ export class DashboardService {
             prisma.attemptAnswer.count({
                 where: {
                     answeredAt: { not: null },
-                    attempt: releasedAttemptWhere,
+                    attempt: releasedWhere,
                 },
             }),
             prisma.deckSessionItem.count({
@@ -296,15 +277,11 @@ export class DashboardService {
             }),
         ]);
 
-        // Look up user's track for upcoming exams visibility.  Use trackId
-        // (UUID FK to the Track table), NOT programTrack (a legacy free-text
-        // string).  buildTrackVisibilityFilter expects a UUID because it
-        // filters through the trackLinks junction table.
         const upcomingExams = await prisma.exam.findMany({
             where: {
                 status: 'LIVE',
                 scheduleStart: { gte: now },
-                ...buildTrackVisibilityFilter(trackId),
+                ...trackScope.visibilityFilter,
             },
             select: {
                 id: true,
@@ -355,22 +332,10 @@ export class DashboardService {
      * Get compact exam performance metrics used on the reviewee profile page.
      */
     async getRevieweeProfilePerformance(userId: string) {
-        const releasedExamFilter: Prisma.ExamWhereInput = {
-            OR: [
-                { feedbackMode: 'IMMEDIATE' },
-                { scheduleEnd: null },
-                { scheduleEnd: { lte: new Date() } },
-            ],
-        };
-        const releasedAttemptWhere: Prisma.AttemptWhereInput = {
-            userId,
-            status: 'SUBMITTED',
-            attemptNo: 1,
-            exam: releasedExamFilter,
-        };
+        const releasedWhere = releasedAttemptWhere(userId);
 
         const submittedAttempts = await prisma.attempt.findMany({
-            where: releasedAttemptWhere,
+            where: releasedWhere,
             select: {
                 id: true,
                 percentage: true,
@@ -398,18 +363,18 @@ export class DashboardService {
             prisma.attemptAnswer.count({
                 where: {
                     isCorrect: true,
-                    attempt: releasedAttemptWhere,
+                    attempt: releasedWhere,
                 },
             }),
             prisma.attemptAnswer.count({
                 where: {
                     isCorrect: false,
-                    attempt: releasedAttemptWhere,
+                    attempt: releasedWhere,
                 },
             }),
             prisma.attemptAnswer.count({
                 where: {
-                    attempt: releasedAttemptWhere,
+                    attempt: releasedWhere,
                 },
             }),
         ]);

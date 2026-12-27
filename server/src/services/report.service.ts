@@ -1,5 +1,7 @@
 import PDFDocument from 'pdfkit';
 import prisma from '../config/db';
+import { FIRST_ATTEMPT_NO } from './resultRelease';
+import { buildTrackAudienceClause } from './trackScoping';
 
 interface ReportRow {
     examId: string;
@@ -64,35 +66,20 @@ export class ReportService {
         };
 
         const trackIds = exam.trackLinks.map((link) => link.track.id);
-        const trackNames = exam.trackLinks.map((link) => link.track.name).filter(Boolean);
-        const trackCodes = exam.trackLinks.map((link) => link.track.code).filter(Boolean) as string[];
+        const labels = exam.trackLinks.flatMap((link) => [link.track.name, link.track.code]);
+        if (exam.programTrack?.trim()) labels.push(exam.programTrack.trim());
+        const audienceClause = buildTrackAudienceClause(trackIds, labels);
 
-        if (trackIds.length > 0) {
-            return prisma.user.count({
-                where: {
-                    ...baseWhere,
-                    OR: [
-                        { trackId: { in: trackIds } },
-                        ...trackNames.map((name) => ({ programTrack: { equals: name, mode: 'insensitive' as const } })),
-                        ...trackCodes.map((code) => ({ programTrack: { equals: code, mode: 'insensitive' as const } })),
-                    ],
-                },
-            });
+        if (!audienceClause) {
+            return prisma.user.count({ where: baseWhere });
         }
 
-        if (exam.programTrack?.trim()) {
-            return prisma.user.count({
-                where: {
-                    ...baseWhere,
-                    programTrack: {
-                        equals: exam.programTrack.trim(),
-                        mode: 'insensitive',
-                    },
-                },
-            });
-        }
-
-        return prisma.user.count({ where: baseWhere });
+        return prisma.user.count({
+            where: {
+                ...baseWhere,
+                ...audienceClause,
+            },
+        });
     }
 
     async getExamPerformance(params: {
@@ -103,7 +90,7 @@ export class ReportService {
     }) {
         const where: any = {
             status: { not: 'IN_PROGRESS' },
-            attemptNo: 1,  // Only first attempts count for school records
+            attemptNo: FIRST_ATTEMPT_NO,  // Only first attempts count for school records
         };
 
         if (params.examId) where.examId = params.examId;
@@ -266,7 +253,7 @@ export class ReportService {
                         attempts: {
                             where: {
                                 status: 'SUBMITTED',
-                                attemptNo: 1,
+                                attemptNo: FIRST_ATTEMPT_NO,
                                 ...(filters.startDate || filters.endDate
                                     ? {
                                         submittedAt: {

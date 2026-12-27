@@ -1,4 +1,5 @@
 import prisma from '../config/db';
+import { FIRST_ATTEMPT_NO } from './resultRelease';
 import { ApiError } from '../utils/ApiError';
 import { Role } from '@prisma/client';
 import { dashboardService } from './dashboard.service';
@@ -417,7 +418,7 @@ export class UserService {
     async getAchievements(userId: string) {
         const [firstAttempts, submittedAttempts, viewedCards, completedSessions, streak] = await Promise.all([
             prisma.attempt.findMany({
-                where: { userId, status: 'SUBMITTED', attemptNo: 1 },
+                where: { userId, status: 'SUBMITTED', attemptNo: FIRST_ATTEMPT_NO },
                 select: { examId: true, percentage: true },
             }),
             prisma.attempt.findMany({

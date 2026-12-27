@@ -3,9 +3,10 @@ import { ApiError } from '../utils/ApiError';
 import { Role } from '@prisma/client';
 import { notificationService } from './notification.service';
 import { deckService } from './deck.service';
-import { buildTrackVisibilityFilter, isTrackVisible } from './revieweeVisibility';
 import { cloudinaryService } from './cloudinary.service';
-import { isResultReleased } from './attempt.service';
+import { isFirstAttempt, isResultReleased, FIRST_ATTEMPT_NO } from './resultRelease';
+import { getExamAvailability, closeExpiredExams } from './examAvailability';
+import { resolveUserTrackScope } from './trackScoping';
 
 export class ExamService {
     private readonly defaultSectionTitle = 'Main section';
@@ -17,23 +18,6 @@ export class ExamService {
 
     private normalizeSectionTitle(value?: string | null) {
         return this.toEncodingSafeText(value)?.trim() || this.defaultSectionTitle;
-    }
-
-    private async closeExpiredLiveExams() {
-        // Exams that allow retakes stay LIVE past their deadline so reviewees
-        // can keep taking them for practice.
-        await prisma.exam.updateMany({
-            where: {
-                status: 'LIVE',
-                scheduleEnd: {
-                    lte: new Date(),
-                },
-                allowRetakes: false,
-            },
-            data: {
-                status: 'CLOSED',
-            },
-        });
     }
 
     private toEncodingSafeText(value?: string | null) {
@@ -105,7 +89,7 @@ export class ExamService {
         // without an attemptNo (older payloads) are kept so this stays safe
         // regardless of which caller populated the include.
         const attempts = (exam.attempts || []).filter(
-            (attempt: any) => attempt.attemptNo === undefined || attempt.attemptNo === 1,
+            (attempt: any) => attempt.attemptNo === undefined || isFirstAttempt(attempt),
         );
         const latestUserAttempt = attempts[0];
         const latestSubmittedAttempt = attempts.find((attempt: any) => attempt.status === 'SUBMITTED');
@@ -153,9 +137,7 @@ export class ExamService {
             deadline: exam.scheduleEnd,
             allowRetakes: Boolean(exam.allowRetakes),
             isScheduled: exam.status === 'LIVE' && Boolean(exam.scheduleStart && new Date(exam.scheduleStart) > new Date()),
-            isAvailable: exam.status === 'LIVE'
-                && (!exam.scheduleStart || new Date(exam.scheduleStart) <= new Date())
-                && (!exam.scheduleEnd || new Date(exam.scheduleEnd) > new Date()),
+            isAvailable: getExamAvailability(exam).isAvailable,
             totalItems: exam.questions?.length ?? exam._count?.questions ?? 0,
             questionCount: exam.questions?.length ?? exam._count?.questions ?? 0,
             duration: exam.timeLimitMinutes,
@@ -194,7 +176,7 @@ export class ExamService {
         createdBy?: string;
         publishedOrMine?: string;
     }) {
-        await this.closeExpiredLiveExams();
+        await closeExpiredExams();
 
         const page = params.page || 1;
         const limit = params.limit || 20;
@@ -226,14 +208,8 @@ export class ExamService {
         }
 
         if (params.publishedOrMine) {
-            const reviewee = await prisma.user.findUnique({
-                where: { id: params.publishedOrMine },
-                select: {
-                    trackId: true,
-                },
-            });
-
-            whereAnd.push(buildTrackVisibilityFilter(reviewee?.trackId));
+            const trackScope = await resolveUserTrackScope(params.publishedOrMine);
+            whereAnd.push(trackScope.visibilityFilter);
             whereAnd.push({ status: { in: ['LIVE', 'CLOSED', 'ARCHIVED'] } });
         } else {
             if (params.isPublished !== undefined) {
@@ -258,7 +234,7 @@ export class ExamService {
                             // Only the first attempt counts for grading/rankings —
                             // the score and status surfaced on the exam list must
                             // come from the student's first attempt, never a retake.
-                            where: { userId: params.publishedOrMine, attemptNo: 1 },
+                            where: { userId: params.publishedOrMine, attemptNo: FIRST_ATTEMPT_NO },
                             select: { id: true, status: true, submittedAt: true, percentage: true, attemptNo: true },
                             orderBy: { createdAt: 'desc' },
                             take: 5,
@@ -286,7 +262,7 @@ export class ExamService {
      * Get a single exam by ID, optionally including questions.
      */
     async getExam(examId: string, includeQuestions = false) {
-        await this.closeExpiredLiveExams();
+        await closeExpiredExams();
 
         const exam = await prisma.exam.findUnique({
             where: { id: examId },
@@ -400,7 +376,7 @@ export class ExamService {
     }
 
     async getSubmissionAnalytics(examId: string, userId: string, userRole: Role) {
-        await this.closeExpiredLiveExams();
+        await closeExpiredExams();
 
         const exam = await prisma.exam.findUnique({
             where: { id: examId },
@@ -417,9 +393,8 @@ export class ExamService {
             throw ApiError.forbidden('You do not have permission to view these submission analytics');
         }
 
-        const now = Date.now();
-        const scheduleEndMs = exam.scheduleEnd ? new Date(exam.scheduleEnd).getTime() : null;
-        const canStudentsSubmit = exam.status === 'LIVE' && (!scheduleEndMs || scheduleEndMs >= now);
+        const availability = getExamAvailability(exam);
+        const canStudentsSubmit = availability.canStudentsSubmit;
 
         let submissionMessage = 'Students cannot submit this exam right now.';
         if (exam.status === 'LIVE' && canStudentsSubmit) {
@@ -432,7 +407,7 @@ export class ExamService {
             submissionMessage = 'This exam is still in draft and not open for submissions.';
         } else if (exam.status === 'ARCHIVED') {
             submissionMessage = 'This exam is archived and no longer accepts submissions.';
-        } else if (exam.scheduleEnd && scheduleEndMs && scheduleEndMs < now) {
+        } else if (availability.deadlinePassed) {
             submissionMessage = 'The submission deadline has already passed.';
         }
 
@@ -452,7 +427,7 @@ export class ExamService {
      * authorization to sit another program's paper.
      */
     async getExamForAttempt(examId: string, userId: string) {
-        await this.closeExpiredLiveExams();
+        await closeExpiredExams();
 
         const exam = await prisma.exam.findUnique({
             where: { id: examId },
@@ -477,19 +452,17 @@ export class ExamService {
 
         if (!exam) throw ApiError.notFound('Exam not found');
 
-        const reviewee = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { trackId: true },
-        });
-        if (!isTrackVisible(exam.trackLinks, reviewee?.trackId)) {
+        const trackScope = await resolveUserTrackScope(userId);
+        if (!trackScope.isVisible(exam.trackLinks)) {
             throw ApiError.forbidden('This exam is not available for your program');
         }
 
-        if (exam.status !== 'LIVE') throw ApiError.forbidden('This exam is not currently live');
-        if (exam.scheduleStart && exam.scheduleStart.getTime() > Date.now()) {
+        const availability = getExamAvailability(exam);
+        if (!availability.isLive) throw ApiError.forbidden('This exam is not currently live');
+        if (availability.notYetOpen) {
             throw ApiError.forbidden('This exam is scheduled and has not opened yet');
         }
-        if (exam.scheduleEnd && exam.scheduleEnd.getTime() <= Date.now() && !exam.allowRetakes) {
+        if (!availability.canStart) {
             throw ApiError.forbidden('This exam has closed');
         }
 

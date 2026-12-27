@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { CircularProgressRing } from '../components/exam/CircularProgressRing';
 
@@ -55,28 +55,10 @@ describe('CircularProgressRing', () => {
         expect(ring).toHaveClass('animate-amber-pulse');
     });
 
-    it('calls onTimeUp when value reaches 0', () => {
-        const onTimeUp = vi.fn();
-        const { rerender } = render(
-            <CircularProgressRing value={0.5} label="30:00" onTimeUp={onTimeUp} />,
-        );
+    it('renders an empty ring at value 0', () => {
+        const { container } = render(<CircularProgressRing value={0} label="00:00" />);
 
-        expect(onTimeUp).not.toHaveBeenCalled();
-
-        rerender(<CircularProgressRing value={0} label="00:00" onTimeUp={onTimeUp} />);
-
-        expect(onTimeUp).toHaveBeenCalledTimes(1);
-    });
-
-    it('calls onTimeUp exactly once, even across re-renders', () => {
-        const onTimeUp = vi.fn();
-        const { rerender } = render(
-            <CircularProgressRing value={0} label="00:00" onTimeUp={onTimeUp} />,
-        );
-
-        rerender(<CircularProgressRing value={0} label="00:00" onTimeUp={onTimeUp} />);
-        rerender(<CircularProgressRing value={0} label="00:00" onTimeUp={onTimeUp} />);
-
-        expect(onTimeUp).toHaveBeenCalledTimes(1);
+        const foreground = container.querySelectorAll('circle')[1];
+        expect(foreground).toHaveAttribute('stroke-dashoffset', String(-2 * Math.PI * 45));
     });
 });

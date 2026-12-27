@@ -36,16 +36,17 @@ export const StreakProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const [celebrationCount, setCelebrationCount] = useState(0);
     const prevStreakRef = useRef<number | null>(null);
     const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const mountedRef = useRef(true);
 
     const fetchStreakData = useCallback(async () => {
         const tz = new Date().getTimezoneOffset();
         try {
             const res = await api.get<{ data: StreakData }>('/streak', { params: { tz } });
+            if (!mountedRef.current) return;
             const newData = res.data.data;
-
             const prev = prevStreakRef.current;
 
-            // First load: just record the value, don't celebrate
+            // First load records the value quietly; only an increase celebrates.
             if (prev !== null && newData.currentStreak > prev) {
                 setCelebrationCount(newData.currentStreak);
                 setShowCelebration(true);
@@ -56,66 +57,42 @@ export const StreakProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         } catch {
             // Silent fail -- streak is non-critical
         } finally {
-            setLoading(false);
+            if (mountedRef.current) setLoading(false);
         }
     }, []);
 
-    // Initial fetch + visibility-based refetch
-    useEffect(() => {
-        let cancelled = false;
-
-        const doFetch = async () => {
-            if (cancelled) return;
-            const tz = new Date().getTimezoneOffset();
-            try {
-                const res = await api.get<{ data: StreakData }>('/streak', { params: { tz } });
-                if (cancelled) return;
-                const newData = res.data.data;
-                const prev = prevStreakRef.current;
-
-                if (prev !== null && newData.currentStreak > prev) {
-                    setCelebrationCount(newData.currentStreak);
-                    setShowCelebration(true);
-                }
-
-                prevStreakRef.current = newData.currentStreak;
-                setData(newData);
-            } catch {
-                // Silent fail
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        };
-
-        // Initial fetch
-        doFetch();
-
-        // Retry after short delay to catch fire-and-forget streak recordings
+    // Server streak recordings are fire-and-forget, so retry shortly after.
+    const scheduleRetry = useCallback(() => {
+        if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
         retryTimerRef.current = setTimeout(() => {
-            if (!cancelled) doFetch();
+            void fetchStreakData();
         }, 2000);
+    }, [fetchStreakData]);
 
-        // Refetch when user returns to tab
+    const refetchStreak = useCallback(async () => {
+        await fetchStreakData();
+        if (mountedRef.current) scheduleRetry();
+    }, [fetchStreakData, scheduleRetry]);
+
+    // Initial fetch + retry + visibility-based refetch.
+    useEffect(() => {
+        mountedRef.current = true;
+        void Promise.resolve().then(() => fetchStreakData());
+        scheduleRetry();
+
         const handleVisibilityChange = () => {
-            if (document.visibilityState === 'visible' && !cancelled) {
-                doFetch();
+            if (document.visibilityState === 'visible') {
+                void fetchStreakData();
             }
         };
         document.addEventListener('visibilitychange', handleVisibilityChange);
 
         return () => {
-            cancelled = true;
+            mountedRef.current = false;
             if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
-    }, []);
-
-    const refetchStreak = useCallback(async () => {
-        await fetchStreakData();
-        // Retry after delay to catch async streak recordings (deck completion, exam submission)
-        if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
-        retryTimerRef.current = setTimeout(fetchStreakData, 2000);
-    }, [fetchStreakData]);
+    }, [fetchStreakData, scheduleRetry]);
 
     const dismissCelebration = useCallback(() => {
         setShowCelebration(false);

@@ -52,6 +52,7 @@ import { Calendar } from '@/components/ui/calendar';
 import api from '@/lib/axios';
 import { safeExternalUrl } from '@/lib/safeUrl';
 import { useAuth } from '@/contexts/AuthContext';
+import { useStreakContext } from '@/contexts/StreakContext';
 import { cn } from '@/lib/utils';
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -360,19 +361,8 @@ const CalendarPage: React.FC = () => {
     const [deleteConferenceTitle, setDeleteConferenceTitle] = useState('');
     const [deleting, setDeleting] = useState(false);
 
-    // Streak data
-    const [streakData, setStreakData] = useState<{
-        currentStreak: number;
-        longestStreak: number;
-        activeDays: string[];
-    } | null>(null);
-
-    /* ── Fetch streak ─────────────────────────────────────────────────── */
-    useEffect(() => {
-        api.get<{ data: { currentStreak: number; longestStreak: number; activeDays: string[] } }>('/streak')
-            .then((res) => setStreakData(res.data.data))
-            .catch(() => {});
-    }, []);
+    // Streak data comes from the shared provider (same tz-aware fetch as the rest of the app).
+    const { streakCount, longestStreak, activeDays } = useStreakContext();
 
     /* ── Fetch events ───────────────────────────────────────────────────── */
     const fetchEvents = useCallback(async () => {
@@ -653,16 +643,16 @@ const CalendarPage: React.FC = () => {
             {/* ── Calendar ────────────────────────────────────────────── */}
             <div className="flex-1 overflow-auto">
                 {/* Streak Banner */}
-                {streakData && streakData.currentStreak > 0 && (
+                {streakCount > 0 && (
                     <div className="flex items-center gap-3 px-4 py-2 bg-orange-50 border-b border-orange-100">
                         <div className="flex items-center gap-1.5">
                             <Flame size={14} className="text-orange-500" />
                             <span className="text-xs font-semibold text-orange-700">
-                                {streakData.currentStreak} day streak
+                                {streakCount} day streak
                             </span>
                         </div>
                         <span className="text-xs text-orange-500">
-                            Best: {streakData.longestStreak}
+                            Best: {longestStreak}
                         </span>
                         {/* Show fire icons for active days in current week */}
                         <div className="flex items-center gap-1 ml-auto">
@@ -674,7 +664,7 @@ const CalendarPage: React.FC = () => {
                                     const d = new Date(startOfWeek);
                                     d.setDate(startOfWeek.getDate() + i);
                                     const dateStr = d.toISOString().split('T')[0];
-                                    const isActive = streakData.activeDays.includes(dateStr);
+                                    const isActive = activeDays.includes(dateStr);
                                     return (
                                         <div
                                             key={i}
@@ -750,7 +740,7 @@ const CalendarPage: React.FC = () => {
                                     const dayEvents = eventsByDate.get(dateKey) ?? [];
                                     const isToday = dateKey === todayKey;
                                     const isSelected = dateKey === mobileAgendaDate;
-                                    const isStreakDay = streakData?.activeDays.includes(dateKey) ?? false;
+                                    const isStreakDay = activeDays.includes(dateKey);
 
                                     return (
                                         <button
@@ -909,7 +899,7 @@ const CalendarPage: React.FC = () => {
                                         today.getDate() === day;
                                     const isSelected = selectedDate === key;
                                     const isWeekend = idx % 7 === 0 || idx % 7 === 6;
-                                    const isStreakDay = streakData?.activeDays.includes(key) ?? false;
+                                    const isStreakDay = activeDays.includes(key);
 
                                     const visibleEvents = dayEvents.slice(0, 3);
                                     const overflow = dayEvents.length - 3;

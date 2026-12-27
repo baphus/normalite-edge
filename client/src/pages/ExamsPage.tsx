@@ -7,6 +7,7 @@ import { formatShortDate } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
 import { StatusPill } from '@/components/manage/StatusPill';
 import { useCurrentTime } from '@/hooks/useCurrentTime';
+import { getExamOutcome } from '@/lib/examOutcome';
 import { cn } from '@/lib/utils';
 
 /* -------------------------------------------------------------------------- */
@@ -151,15 +152,16 @@ function ExamCard({
 }) {
     const { hasSubmitted, hasInProgress, isGrading } = classifyExam(exam, currentTime);
     const score = exam.latestSubmittedScore ?? exam.lastScore;
-    const canRetake = Boolean(exam.allowRetakes);
-
-    // AFTER_SUBMIT exams hide the first attempt's score until the deadline.
-    const resultsPending = Boolean(
-        hasSubmitted &&
-        exam.feedbackMode === 'AFTER_SUBMIT' &&
-        exam.scheduleEnd &&
-        new Date(exam.scheduleEnd).getTime() > currentTime
-    );
+    const outcome = getExamOutcome({
+        submitted: hasSubmitted,
+        attemptNo: 1,
+        feedbackMode: exam.feedbackMode,
+        scheduleEnd: exam.scheduleEnd,
+        allowRetakes: exam.allowRetakes,
+        score,
+    }, currentTime);
+    const canRetake = outcome.canRetake;
+    const resultsPending = outcome.resultsPending;
 
     // Right-side status text
     let statusText: string;

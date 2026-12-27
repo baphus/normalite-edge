@@ -2,60 +2,35 @@ import prisma from '../config/db';
 import { ApiError } from '../utils/ApiError';
 import { notificationService } from './notification.service';
 import { streakService } from './streak.service';
-import { isTrackVisible } from './revieweeVisibility';
-
-/**
- * Decide whether a submitted attempt's result should be revealed to its owner.
- *
- * - Retakes (`attemptNo > 1`) always show results immediately.
- * - Exams with `IMMEDIATE` feedback mode show results immediately.
- * - Exams with no deadline show results immediately.
- * - `AFTER_SUBMIT` exams only reveal the first attempt's result after the
- *   exam's `scheduleEnd` deadline has passed.
- */
-export function isResultReleased(exam: any, attempt: any): boolean {
-    // Retakes always show results
-    if (attempt.attemptNo > 1) return true;
-    // No feedbackMode restriction
-    if (exam.feedbackMode === 'IMMEDIATE') return true;
-    // No deadline set — show immediately
-    if (!exam.scheduleEnd) return true;
-    // AFTER_SUBMIT: show only after deadline
-    return new Date(exam.scheduleEnd) <= new Date();
-}
+import { systemSettingService } from './system-setting.service';
+import { isResultReleased, FIRST_ATTEMPT_NO } from './resultRelease';
+import { getExamAvailability, computeAttemptEndsAt, closeExpiredExams } from './examAvailability';
+import { resolveUserTrackScope } from './trackScoping';
+import {
+    VALID_ANSWER_CHOICES,
+    buildAnswerUpsert,
+    buildFinalizationData,
+    clampCurrentQuestionIndex,
+    computeRemainingSeconds,
+    computeTimeSpentSeconds,
+    gradeAttempt,
+    isAnswerCorrect,
+    mergeAnswers,
+    normalizeChoice,
+    answersToMap,
+    type AnswerMetaInput,
+    type ExistingAnswer,
+} from './attemptGrading';
 
 export class AttemptService {
-    private readonly validChoices = new Set(['A', 'B', 'C', 'D']);
     private readonly defaultSectionTitle = 'Main section';
 
-    private async getSystemSettings() {
+    private async getExamSettings() {
         try {
-            const rows = await prisma.$queryRaw<Array<{
-                enforce_exam_single_tab: boolean;
-                tab_switch_grace_seconds: number;
-            }>>`
-                SELECT enforce_exam_single_tab, tab_switch_grace_seconds
-                FROM system_settings
-                WHERE id = 1
-                LIMIT 1
-            `;
-
-            if (rows.length > 0) {
-                return {
-                    enforceExamSingleTab: Boolean(rows[0].enforce_exam_single_tab),
-                    tabSwitchGraceSeconds: Math.max(1, Math.min(30, Math.round(Number(rows[0].tab_switch_grace_seconds || 5)))),
-                };
-            }
-
-            await prisma.$executeRaw`
-                INSERT INTO system_settings (id, enforce_exam_single_tab, tab_switch_grace_seconds, updated_at)
-                VALUES (1, false, 5, NOW())
-                ON CONFLICT (id) DO NOTHING
-            `;
-
+            const settings = await systemSettingService.getSettings();
             return {
-                enforceExamSingleTab: false,
-                tabSwitchGraceSeconds: 5,
+                enforceExamSingleTab: settings.enforceExamSingleTab,
+                tabSwitchGraceSeconds: settings.tabSwitchGraceSeconds,
             };
         } catch (error) {
             console.error('Failed to read system settings, defaulting to safe values', error);
@@ -64,44 +39,6 @@ export class AttemptService {
                 tabSwitchGraceSeconds: 5,
             };
         }
-    }
-
-    private async closeExamIfExpired(examId: string) {
-        // Exams that allow retakes stay LIVE past their deadline so reviewees
-        // can keep taking them for practice.
-        await prisma.exam.updateMany({
-            where: {
-                id: examId,
-                status: 'LIVE',
-                scheduleEnd: {
-                    lte: new Date(),
-                },
-                allowRetakes: false,
-            },
-            data: {
-                status: 'CLOSED',
-            },
-        });
-    }
-
-    private computeRemainingSeconds(endsAt: Date) {
-        return Math.max(0, Math.floor((endsAt.getTime() - Date.now()) / 1000));
-    }
-
-    private computeTimeSpentSeconds(startedAt: Date, endsAt: Date) {
-        const cappedNow = Math.min(Date.now(), endsAt.getTime());
-        return Math.max(0, Math.round((cappedNow - startedAt.getTime()) / 1000));
-    }
-
-    private clampCurrentQuestionIndex(currentQuestionIndex: unknown, questionCount: number) {
-        const numeric = Number(currentQuestionIndex);
-        if (!Number.isFinite(numeric)) return null;
-
-        const rounded = Math.round(numeric);
-        if (rounded < 0) return 0;
-        if (questionCount <= 0) return 0;
-
-        return Math.min(rounded, Math.max(questionCount - 1, 0));
     }
 
     private normalizeExam(exam: any) {
@@ -146,7 +83,7 @@ export class AttemptService {
         options?: { enforceExamSingleTab?: boolean; tabSwitchGraceSeconds?: number },
     ) {
         const computedRemainingSeconds = attempt.status === 'IN_PROGRESS'
-            ? this.computeRemainingSeconds(attempt.endsAt)
+            ? computeRemainingSeconds(attempt.endsAt)
             : Math.max(0, Number(attempt.remainingSeconds || 0));
         const answersMap = Object.fromEntries((attempt.answers || []).map((answer: any) => [answer.questionId, answer.selectedChoice]));
         const answerMeta = Object.fromEntries((attempt.answers || []).map((answer: any) => [
@@ -189,59 +126,10 @@ export class AttemptService {
     private validateAnswerChoices(answers: Record<string, string>) {
         for (const [questionId, selectedChoiceRaw] of Object.entries(answers || {})) {
             const selectedChoice = String(selectedChoiceRaw || '').trim().toUpperCase();
-            if (!questionId || !this.validChoices.has(selectedChoice)) {
+            if (!questionId || !VALID_ANSWER_CHOICES.has(selectedChoice)) {
                 throw ApiError.badRequest('Answers contain invalid question IDs or choices');
             }
         }
-    }
-
-    private parseClientTimestamp(raw: unknown, startedAt: Date) {
-        if (typeof raw !== 'string' || !raw.trim()) return null;
-
-        const parsed = new Date(raw);
-        if (Number.isNaN(parsed.getTime())) return null;
-
-        const startedAtMs = startedAt.getTime() - 5000;
-        const nowMs = Date.now() + 5000;
-        const parsedMs = parsed.getTime();
-
-        if (parsedMs < startedAtMs || parsedMs > nowMs) return null;
-        return parsed;
-    }
-
-    private parseClientElapsedSeconds(raw: unknown) {
-        const numeric = Number(raw);
-        if (!Number.isFinite(numeric)) return null;
-
-        const rounded = Math.round(numeric);
-        if (rounded < 0) return null;
-
-        return rounded;
-    }
-
-    private resolveElapsedSeconds(
-        existingAnswer: { elapsedSeconds?: number | null } | undefined,
-        clientElapsedSeconds: number | null,
-    ) {
-        const currentElapsed = typeof existingAnswer?.elapsedSeconds === 'number'
-            ? Math.max(0, Math.round(existingAnswer.elapsedSeconds))
-            : null;
-
-        if (typeof clientElapsedSeconds === 'number') {
-            return currentElapsed !== null
-                ? Math.max(currentElapsed, clientElapsedSeconds)
-                : clientElapsedSeconds;
-        }
-
-        return currentElapsed;
-    }
-
-    private resolveViewedAt(
-        existingAnswer: { viewedAt?: Date | null } | undefined,
-        clientViewedAt: Date | null,
-    ) {
-        if (existingAnswer?.viewedAt) return existingAnswer.viewedAt;
-        return clientViewedAt;
     }
 
     private async autoSubmitExpiredAttempt(attemptId: string, timezoneOffsetMinutes: number = 0) {
@@ -261,19 +149,7 @@ export class AttemptService {
             return attempt;
         }
 
-        const answersByQuestionId = new Map(attempt.answers.map((answer) => [answer.questionId, answer]));
-        const correctCount = attempt.exam.questions.reduce((sum, question) => {
-            const answer = answersByQuestionId.get(question.id);
-            if (!answer) {
-                return sum;
-            }
-
-            const isCorrect = String(answer.selectedChoice || '').toUpperCase() === String(question.correctChoice || '').toUpperCase();
-            return sum + (isCorrect ? 1 : 0);
-        }, 0);
-        const percentage = attempt.exam.questions.length > 0
-            ? (correctCount / attempt.exam.questions.length) * 100
-            : 0;
+        const grading = gradeAttempt(attempt.exam.questions, answersToMap(attempt.answers));
 
         await prisma.$transaction(async (tx) => {
             for (const answer of attempt.answers) {
@@ -282,30 +158,22 @@ export class AttemptService {
 
                 await tx.attemptAnswer.update({
                     where: { id: answer.id },
-                    data: {
-                        isCorrect: String(answer.selectedChoice || '').toUpperCase() === String(question.correctChoice || '').toUpperCase(),
-                    },
+                    data: { isCorrect: isAnswerCorrect(answer.selectedChoice, question.correctChoice) },
                 });
             }
 
             await tx.attempt.update({
                 where: { id: attempt.id },
-                data: {
-                    status: 'SUBMITTED',
+                data: buildFinalizationData({
+                    grading,
+                    startedAt: attempt.startedAt,
+                    endsAt: attempt.endsAt,
                     submissionType: 'AUTO',
-                    submittedAt: new Date(),
-                    lastSavedAt: new Date(),
-                    lastActivityAt: new Date(),
-                    score: correctCount,
-                    percentage: Math.round(percentage * 100) / 100,
-                    remainingSeconds: 0,
-                    timeSpentSeconds: this.computeTimeSpentSeconds(attempt.startedAt, attempt.endsAt),
-                },
+                }),
             });
         });
 
-        // Record streak activity for auto-submitted exam (fire-and-forget)
-        streakService.recordActivity(attempt.userId, 'EXAM_SUBMISSION', timezoneOffsetMinutes).catch((err) => console.error('[streak] EXAM_SUBMISSION recordActivity failed:', err));
+        streakService.recordExamSubmission(attempt.userId, timezoneOffsetMinutes);
 
         const finalizedAttempt = await prisma.attempt.findUnique({
             where: { id: attempt.id },
@@ -322,28 +190,12 @@ export class AttemptService {
         return finalizedAttempt;
     }
 
-    private resolveAnsweredAt(
-        existingAnswer: { selectedChoice: string; answeredAt: Date | null } | undefined,
-        normalizedChoice: string,
-        clientAnsweredAt: Date | null,
-    ) {
-        if (
-            existingAnswer
-            && existingAnswer.selectedChoice === normalizedChoice
-            && existingAnswer.answeredAt
-        ) {
-            return existingAnswer.answeredAt;
-        }
-
-        return clientAnsweredAt || new Date();
-    }
-
     /**
      * Start a new exam attempt.
      */
     async startAttempt(userId: string, examId: string) {
-        await this.closeExamIfExpired(examId);
-        const settings = await this.getSystemSettings();
+        await closeExpiredExams({ examId });
+        const settings = await this.getExamSettings();
 
         const exam = await prisma.exam.findUnique({
             where: { id: examId },
@@ -369,19 +221,17 @@ export class AttemptService {
 
         // Track scoping is an authorization gate, not just a list filter: a
         // known exam id must not open another program's paper.
-        const reviewee = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { trackId: true },
-        });
-        if (!isTrackVisible(exam.trackLinks, reviewee?.trackId)) {
+        const trackScope = await resolveUserTrackScope(userId);
+        if (!trackScope.isVisible(exam.trackLinks)) {
             throw ApiError.forbidden('This exam is not available for your program');
         }
 
-        if (exam.status !== 'LIVE') throw ApiError.forbidden('Exam is not currently live');
-        if (exam.scheduleStart && exam.scheduleStart.getTime() > Date.now()) {
+        const availability = getExamAvailability(exam);
+        if (!availability.isLive) throw ApiError.forbidden('Exam is not currently live');
+        if (availability.notYetOpen) {
             throw ApiError.forbidden('This exam is scheduled and has not opened yet');
         }
-        if (exam.scheduleEnd && exam.scheduleEnd.getTime() <= Date.now() && !exam.allowRetakes) {
+        if (!availability.canStart) {
             throw ApiError.forbidden('This exam has closed');
         }
 
@@ -413,7 +263,7 @@ export class AttemptService {
             });
 
             if (existing) {
-                if (this.computeRemainingSeconds(existing.endsAt) <= 0) {
+                if (computeRemainingSeconds(existing.endsAt) <= 0) {
                     // Auto-submission opens its own transaction, so run it after
                     // this transaction releases the advisory lock.
                     return { expiredAttemptId: existing.id as string };
@@ -428,39 +278,32 @@ export class AttemptService {
             });
 
             const nextAttemptNo = (latestAttempt?.attemptNo || 0) + 1;
-
-            const scheduleEndMs = exam.scheduleEnd?.getTime() ?? Number.POSITIVE_INFINITY;
-            const deadlinePassed = scheduleEndMs <= Date.now();
+            const transactionAvailability = getExamAvailability(exam);
 
             // Before the deadline — one shot only. No retakes, regardless of
             // allowRetakes. A retake before scheduleEnd would reveal the full
             // result (including correct answers) and defeat AFTER_SUBMIT.
-            if (!deadlinePassed && latestAttempt?.status === 'SUBMITTED') {
+            if (!transactionAvailability.deadlinePassed && latestAttempt?.status === 'SUBMITTED') {
                 throw ApiError.forbidden('You have already submitted this exam');
             }
 
             // After the deadline — retakes only when allowRetakes is enabled.
             // (The `exam.scheduleEnd <= now && !allowRetakes` case is rejected
             // above the transaction as "This exam has closed".)
-            if (deadlinePassed && !exam.allowRetakes) {
+            if (!transactionAvailability.canStart) {
                 throw ApiError.forbidden('This exam has closed');
             }
 
             // Post-deadline retakes (allowRetakes past scheduleEnd) ignore the
             // already-passed deadline so every practice attempt gets the full
             // time limit instead of being created already expired.
-            const endsAtMs = Math.min(
-                Date.now() + exam.timeLimitMinutes * 60 * 1000,
-                exam.allowRetakes && deadlinePassed ? Number.POSITIVE_INFINITY : scheduleEndMs,
-            );
-
             const createdAttempt = await tx.attempt.create({
                 data: {
                     userId,
                     examId,
                     attemptNo: nextAttemptNo,
                     status: 'IN_PROGRESS',
-                    endsAt: new Date(endsAtMs),
+                    endsAt: computeAttemptEndsAt(exam),
                     lastSavedAt: new Date(),
                     lastActivityAt: new Date(),
                     currentQuestionIndex: 0,
@@ -606,7 +449,7 @@ export class AttemptService {
         if (attempt.userId !== userId) throw ApiError.forbidden('Not your attempt');
         if (attempt.status !== 'IN_PROGRESS') throw ApiError.badRequest('Cannot reset a submitted attempt');
 
-        await this.closeExamIfExpired(attempt.examId);
+        await closeExpiredExams({ examId: attempt.examId });
 
         const refreshed = await prisma.attempt.findUnique({
             where: { id: attemptId },
@@ -648,7 +491,7 @@ export class AttemptService {
                     percentage: 0,
                     submissionType: 'MANUAL',
                     submittedAt: null,
-                    remainingSeconds: this.computeRemainingSeconds(refreshed.endsAt),
+                    remainingSeconds: computeRemainingSeconds(refreshed.endsAt),
                 },
             });
         });
@@ -703,7 +546,7 @@ export class AttemptService {
         });
 
         if (!attempt) throw ApiError.notFound('Attempt not found');
-        await this.closeExamIfExpired(attempt.examId);
+        await closeExpiredExams({ examId: attempt.examId });
 
         const refreshedAttempt = await prisma.attempt.findUnique({
             where: { id: attemptId },
@@ -728,7 +571,7 @@ export class AttemptService {
             };
         }
 
-        if (this.computeRemainingSeconds(refreshedAttempt.endsAt) <= 0) {
+        if (computeRemainingSeconds(refreshedAttempt.endsAt) <= 0) {
             const finalized = await this.autoSubmitExpiredAttempt(attemptId, timezoneOffsetMinutes);
             return {
                 ...finalized,
@@ -737,98 +580,48 @@ export class AttemptService {
             };
         }
 
+        const availability = getExamAvailability(refreshedAttempt.exam);
         if (refreshedAttempt.exam.status === 'CLOSED') throw ApiError.forbidden('Submissions are closed for this exam');
-        if (refreshedAttempt.exam.status !== 'LIVE') throw ApiError.forbidden('This exam is not accepting submissions');
+        if (!availability.isLive) throw ApiError.forbidden('This exam is not accepting submissions');
+        if (!availability.canSubmit) throw ApiError.forbidden('Submission window has ended for this exam');
 
-        if (refreshedAttempt.exam.scheduleEnd && new Date(refreshedAttempt.exam.scheduleEnd).getTime() < Date.now() && !refreshedAttempt.exam.allowRetakes) {
-            throw ApiError.forbidden('Submission window has ended for this exam');
-        }
-
-        const mergedAnswers: Record<string, string> = {};
-        for (const storedAnswer of refreshedAttempt.answers || []) {
-            if (storedAnswer.selectedChoice) {
-                mergedAnswers[storedAnswer.questionId] = storedAnswer.selectedChoice;
-            }
-        }
-        for (const [questionId, selectedChoice] of Object.entries(data.answers || {})) {
-            mergedAnswers[questionId] = String(selectedChoice || '').trim().toUpperCase();
-        }
-
-        let correctCount = 0;
-        for (const question of refreshedAttempt.exam.questions) {
-            const normalizedChoice = String(mergedAnswers[question.id] || '').trim().toUpperCase();
-            if (normalizedChoice === String(question.correctChoice || '').toUpperCase()) {
-                correctCount++;
-            }
-        }
-
-        const percentage = refreshedAttempt.exam.questions.length > 0
-            ? (correctCount / refreshedAttempt.exam.questions.length) * 100
-            : 0;
+        const mergedAnswers = mergeAnswers(refreshedAttempt.answers || [], data.answers);
+        const grading = gradeAttempt(refreshedAttempt.exam.questions, mergedAnswers);
+        const now = new Date();
 
         await prisma.$transaction(async (tx) => {
-            const answerRows = Object.entries(data.answers || {});
-            for (const [questionId, selectedChoice] of answerRows) {
+            for (const [questionId, selectedChoice] of Object.entries(data.answers || {})) {
                 const question = refreshedAttempt.exam.questions.find((q) => q.id === questionId);
                 if (!question) continue;
-                const normalizedChoice = String(selectedChoice || '').trim().toUpperCase();
-                if (!this.validChoices.has(normalizedChoice)) continue;
+                const normalizedChoice = normalizeChoice(selectedChoice);
+                if (!VALID_ANSWER_CHOICES.has(normalizedChoice)) continue;
                 const existingAnswer = refreshedAttempt.answers.find((answer) => answer.questionId === questionId);
-                const clientViewedAtRaw = data.answerMeta?.[questionId]?.viewedAt;
-                const clientViewedAt = this.parseClientTimestamp(clientViewedAtRaw, refreshedAttempt.startedAt);
-                const clientAnsweredAtRaw = data.answerMeta?.[questionId]?.answeredAt;
-                const clientAnsweredAt = this.parseClientTimestamp(clientAnsweredAtRaw, refreshedAttempt.startedAt);
-                const clientElapsedSecondsRaw = data.answerMeta?.[questionId]?.elapsedSeconds;
-                const clientElapsedSeconds = this.parseClientElapsedSeconds(clientElapsedSecondsRaw);
-                const viewedAt = this.resolveViewedAt(existingAnswer, clientViewedAt);
-                const answeredAt = this.resolveAnsweredAt(existingAnswer, normalizedChoice, clientAnsweredAt);
-                const elapsedSeconds = this.resolveElapsedSeconds(existingAnswer, clientElapsedSeconds);
-
-                await tx.attemptAnswer.upsert({
-                    where: {
-                        attemptId_questionId: {
-                            attemptId,
-                            questionId,
-                        },
-                    },
-                    update: {
-                        selectedChoice: normalizedChoice,
-                        isCorrect: normalizedChoice === question.correctChoice,
-                        viewedAt,
-                        answeredAt,
-                        elapsedSeconds,
-                    },
-                    create: {
-                        attemptId,
-                        questionId,
-                        selectedChoice: normalizedChoice,
-                        isCorrect: normalizedChoice === question.correctChoice,
-                        viewedAt,
-                        answeredAt,
-                        elapsedSeconds,
-                    },
-                });
+                await tx.attemptAnswer.upsert(buildAnswerUpsert({
+                    attemptId,
+                    question,
+                    selectedChoice: normalizedChoice,
+                    existingAnswer,
+                    meta: data.answerMeta?.[questionId],
+                    startedAt: refreshedAttempt.startedAt,
+                    now,
+                }));
             }
 
-            const currentQuestionIndex = this.clampCurrentQuestionIndex(
+            const currentQuestionIndex = clampCurrentQuestionIndex(
                 data.currentQuestionIndex,
                 refreshedAttempt.exam.questions.length,
             );
 
             await tx.attempt.update({
                 where: { id: attemptId },
-                data: {
-                    score: correctCount,
-                    percentage: Math.round(percentage * 100) / 100,
-                    timeSpentSeconds: this.computeTimeSpentSeconds(refreshedAttempt.startedAt, refreshedAttempt.endsAt),
+                data: buildFinalizationData({
+                    grading,
+                    startedAt: refreshedAttempt.startedAt,
+                    endsAt: refreshedAttempt.endsAt,
                     submissionType: data.autoSubmitted ? 'AUTO' : 'MANUAL',
-                    status: 'SUBMITTED',
-                    submittedAt: new Date(),
-                    lastSavedAt: new Date(),
-                    lastActivityAt: new Date(),
+                    now,
                     currentQuestionIndex: currentQuestionIndex ?? refreshedAttempt.currentQuestionIndex,
-                    remainingSeconds: this.computeRemainingSeconds(refreshedAttempt.endsAt),
-                },
+                }),
             });
         });
 
@@ -890,8 +683,7 @@ export class AttemptService {
             }),
         ]);
 
-        // Record streak activity for exam submission (fire-and-forget)
-        streakService.recordActivity(userId, 'EXAM_SUBMISSION', timezoneOffsetMinutes).catch((err) => console.error('[streak] EXAM_SUBMISSION recordActivity failed:', err));
+        streakService.recordExamSubmission(userId, timezoneOffsetMinutes);
 
         const submittedAttempt = await prisma.attempt.findUnique({
             where: { id: attemptId },
@@ -925,7 +717,7 @@ export class AttemptService {
         });
 
         if (!attempt) throw ApiError.notFound('Attempt not found');
-        await this.closeExamIfExpired(attempt.examId);
+        await closeExpiredExams({ examId: attempt.examId });
 
         const latestAttempt = await prisma.attempt.findUnique({
             where: { id: attemptId },
@@ -936,7 +728,7 @@ export class AttemptService {
         });
 
         if (!latestAttempt) throw ApiError.notFound('Attempt not found');
-        if (this.computeRemainingSeconds(latestAttempt.endsAt) <= 0) {
+        if (computeRemainingSeconds(latestAttempt.endsAt) <= 0) {
             await this.autoSubmitExpiredAttempt(attemptId);
             throw ApiError.badRequest('Attempt time expired and was auto-submitted');
         }
@@ -947,53 +739,29 @@ export class AttemptService {
         if (attempt.userId !== userId) throw ApiError.forbidden('Not your attempt');
         if (attempt.status !== 'IN_PROGRESS') throw ApiError.badRequest('Cannot save a submitted attempt');
 
+        const now = new Date();
+
         await prisma.$transaction(async (tx) => {
             if (data.answers) {
-                const answerRows = Object.entries(data.answers);
-                for (const [questionId, selectedChoice] of answerRows) {
+                for (const [questionId, selectedChoice] of Object.entries(data.answers)) {
                     const question = latestAttempt.exam.questions.find((q) => q.id === questionId);
                     if (!question) continue;
-                    const normalizedChoice = String(selectedChoice || '').trim().toUpperCase();
-                    if (!this.validChoices.has(normalizedChoice)) continue;
+                    const normalizedChoice = normalizeChoice(selectedChoice);
+                    if (!VALID_ANSWER_CHOICES.has(normalizedChoice)) continue;
                     const existingAnswer = latestAttempt.answers.find((answer) => answer.questionId === questionId);
-                    const clientViewedAtRaw = data.answerMeta?.[questionId]?.viewedAt;
-                    const clientViewedAt = this.parseClientTimestamp(clientViewedAtRaw, latestAttempt.startedAt);
-                    const clientAnsweredAtRaw = data.answerMeta?.[questionId]?.answeredAt;
-                    const clientAnsweredAt = this.parseClientTimestamp(clientAnsweredAtRaw, latestAttempt.startedAt);
-                    const clientElapsedSecondsRaw = data.answerMeta?.[questionId]?.elapsedSeconds;
-                    const clientElapsedSeconds = this.parseClientElapsedSeconds(clientElapsedSecondsRaw);
-                    const viewedAt = this.resolveViewedAt(existingAnswer, clientViewedAt);
-                    const answeredAt = this.resolveAnsweredAt(existingAnswer, normalizedChoice, clientAnsweredAt);
-                    const elapsedSeconds = this.resolveElapsedSeconds(existingAnswer, clientElapsedSeconds);
-
-                    await tx.attemptAnswer.upsert({
-                        where: {
-                            attemptId_questionId: {
-                                attemptId,
-                                questionId,
-                            },
-                        },
-                        update: {
-                            selectedChoice: normalizedChoice,
-                            isCorrect: normalizedChoice === question.correctChoice,
-                            viewedAt,
-                            answeredAt,
-                            elapsedSeconds,
-                        },
-                        create: {
-                            attemptId,
-                            questionId,
-                            selectedChoice: normalizedChoice,
-                            isCorrect: normalizedChoice === question.correctChoice,
-                            viewedAt,
-                            answeredAt,
-                            elapsedSeconds,
-                        },
-                    });
+                    await tx.attemptAnswer.upsert(buildAnswerUpsert({
+                        attemptId,
+                        question,
+                        selectedChoice: normalizedChoice,
+                        existingAnswer,
+                        meta: data.answerMeta?.[questionId],
+                        startedAt: latestAttempt.startedAt,
+                        now,
+                    }));
                 }
             }
 
-            const currentQuestionIndex = this.clampCurrentQuestionIndex(
+            const currentQuestionIndex = clampCurrentQuestionIndex(
                 data.currentQuestionIndex,
                 latestAttempt.exam.questions.length,
             );
@@ -1001,10 +769,10 @@ export class AttemptService {
             await tx.attempt.update({
                 where: { id: attemptId },
                 data: {
-                    timeSpentSeconds: this.computeTimeSpentSeconds(latestAttempt.startedAt, latestAttempt.endsAt),
-                    remainingSeconds: this.computeRemainingSeconds(latestAttempt.endsAt),
-                    lastSavedAt: new Date(),
-                    lastActivityAt: new Date(),
+                    timeSpentSeconds: computeTimeSpentSeconds(latestAttempt.startedAt, latestAttempt.endsAt, now.getTime()),
+                    remainingSeconds: computeRemainingSeconds(latestAttempt.endsAt, now.getTime()),
+                    lastSavedAt: now,
+                    lastActivityAt: now,
                     currentQuestionIndex: currentQuestionIndex ?? latestAttempt.currentQuestionIndex,
                 },
             });
@@ -1075,13 +843,10 @@ export class AttemptService {
             };
         }
 
-        const answersMap = Object.fromEntries((attempt.answers || []).map((answer) => [answer.questionId, answer.selectedChoice]));
+        const answersMap = answersToMap(attempt.answers || []);
         const questions = attempt.exam.questions || [];
-        const totalQuestions = questions.length;
-        const correct = questions.filter((question) => answersMap[question.id] === question.correctChoice).length;
-        const answered = Object.keys(answersMap).length;
-        const incorrect = Math.max(answered - correct, 0);
-        const skipped = Math.max(totalQuestions - answered, 0);
+        const grading = gradeAttempt(questions, answersMap);
+        const totalQuestions = grading.totalQuestions;
 
         const sectionBuckets = new Map<string, { sectionId: string | null; name: string; total: number; correct: number; answered: number }>();
 
@@ -1101,8 +866,8 @@ export class AttemptService {
 
             const bucket = sectionBuckets.get(bucketKey)!;
             const userChoice = answersMap[question.id];
-            const isAnswered = Boolean(userChoice);
-            const isCorrect = userChoice === question.correctChoice;
+            const isAnswered = Boolean(normalizeChoice(userChoice));
+            const isCorrect = isAnswerCorrect(userChoice, question.correctChoice);
 
             bucket.total += 1;
             bucket.answered += isAnswered ? 1 : 0;
@@ -1157,11 +922,11 @@ export class AttemptService {
             exam: this.normalizeExam(attempt.exam),
             stats: {
                 totalQuestions,
-                correct,
-                incorrect,
-                skipped,
-                answered,
-                accuracy: totalQuestions > 0 ? Math.round((correct / totalQuestions) * 10000) / 100 : 0,
+                correct: grading.correct,
+                incorrect: grading.incorrect,
+                skipped: grading.skipped,
+                answered: grading.answered,
+                accuracy: grading.percentage,
             },
             sections,
             questionDetails,
@@ -1190,7 +955,7 @@ export class AttemptService {
         const where: any = {};
         if (params.userId) where.userId = params.userId;
         if (params.examId) where.examId = params.examId;
-        if (params.firstAttemptOnly) where.attemptNo = 1;
+        if (params.firstAttemptOnly) where.attemptNo = FIRST_ATTEMPT_NO;
 
         const [attempts, total] = await Promise.all([
             prisma.attempt.findMany({

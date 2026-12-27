@@ -5,8 +5,7 @@ import React from 'react';
  *
  * `value` is the fraction of time remaining (0..1). The ring is full at
  * `value = 1` and depletes clockwise: the empty slice grows clockwise from
- * 12 o'clock, reaching empty at `value = 0`, at which point `onTimeUp` fires
- * exactly once.
+ * 12 o'clock, reaching empty at `value = 0`.
  *
  * Colour follows the design system: a `slate-200` track with a `slate-700`
  * active ring, switching to `amber-500` (with a subtle pulse) for the last
@@ -15,14 +14,12 @@ import React from 'react';
  * active — for short exams "last 20%" and "last minute" coincide.
  */
 interface CircularProgressRingProps {
-    /** Fraction of time remaining, 0..1. 0 triggers `onTimeUp`. */
+    /** Fraction of time remaining, 0..1. */
     value: number;
     /** Formatted time shown in the center, e.g. "59:59" or "01:05:30". */
     label: string;
     /** Ring diameter in rem. Defaults to 5rem. */
     sizeRem?: number;
-    /** Called exactly once when `value` reaches 0. */
-    onTimeUp?: () => void;
 }
 
 const RADIUS = 45;
@@ -34,17 +31,7 @@ export const CircularProgressRing: React.FC<CircularProgressRingProps> = ({
     value,
     label,
     sizeRem = 5,
-    onTimeUp,
 }) => {
-    const timeUpFired = React.useRef(false);
-
-    React.useEffect(() => {
-        if (value <= 0 && !timeUpFired.current) {
-            timeUpFired.current = true;
-            onTimeUp?.();
-        }
-    }, [value, onTimeUp]);
-
     const lowTime = value < LOW_TIME_THRESHOLD;
     // Offset C * (value - 1): 0 at value 1 (full ring), -C at value 0 (empty).
     // The remaining dash is anchored at the path start (12 o'clock after the

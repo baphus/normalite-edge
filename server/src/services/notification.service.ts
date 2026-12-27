@@ -1,5 +1,6 @@
 import prisma from '../config/db';
 import { notificationRealtimeService } from './notificationRealtime.service';
+import { buildTrackAudienceClause } from './trackScoping';
 
 export class NotificationService {
     async listNotifications(userId: string, params: { page?: number; limit?: number; unreadOnly?: boolean }) {
@@ -131,21 +132,12 @@ export class NotificationService {
             return this.getActiveRevieweeIds(undefined, excludeUserId);
         }
 
+        const audienceClause = buildTrackAudienceClause([], normalized);
         const users = await prisma.user.findMany({
             where: {
                 role: 'REVIEWEE',
                 status: 'ACTIVE',
-                OR: [
-                    { programTrack: { in: normalized } },
-                    {
-                        track: {
-                            OR: normalized.flatMap((label) => [
-                                { name: { equals: label, mode: 'insensitive' as const } },
-                                { code: { equals: label, mode: 'insensitive' as const } },
-                            ]),
-                        },
-                    },
-                ],
+                ...(audienceClause || {}),
                 ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
             },
             select: { id: true },

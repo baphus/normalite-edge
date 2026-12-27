@@ -16,6 +16,7 @@ import QuestionReview, { type ReviewQuestion, type SectionInfo } from '@/compone
 import WhatNextCTAs, { type SectionTier } from '@/components/exam/WhatNextCTAs';
 import { getScoreTrend, getTierLabel, type ScoreTrendPoint } from '@/lib/examTheme';
 import { exportAttemptReportToPdf } from '@/lib/examReportExport';
+import { getExamOutcome } from '@/lib/examOutcome';
 import api from '@/lib/axios';
 import { useStreakContext } from '@/contexts/StreakContext';
 import { useCurrentTime } from '@/hooks/useCurrentTime';
@@ -315,10 +316,23 @@ const ExamResultPage: React.FC = () => {
     const attemptNo = selectedAttemptMeta?.attemptNo ?? result?.attemptNo ?? 1;
     const totalAttempts = submittedAttempts.length;
 
-    const passed = useMemo(() => {
-        const tier = getTierLabel(score);
-        return tier !== null && tier !== 'Needs Work';
-    }, [score]);
+    const feedbackMode = result?.feedbackMode || result?.exam?.feedbackMode;
+    const feedbackScheduleEnd = result?.scheduleEnd ?? result?.exam?.scheduleEnd;
+    const feedbackScheduleEndMs = feedbackScheduleEnd
+        ? new Date(feedbackScheduleEnd).getTime()
+        : undefined;
+    const currentTime = useCurrentTime(feedbackScheduleEndMs);
+
+    const outcome = useMemo(() => getExamOutcome({
+        submitted: true,
+        isPending: result?.isPending,
+        attemptNo,
+        feedbackMode,
+        scheduleEnd: feedbackScheduleEnd,
+        allowRetakes: result?.exam?.allowRetakes,
+        score,
+    }, currentTime), [result?.isPending, attemptNo, feedbackMode, feedbackScheduleEnd, result?.exam?.allowRetakes, score, currentTime]);
+    const passed = outcome.passed;
 
     // Sparkline data from the attempt history (oldest first, left-to-right).
     const trend = useMemo<ScoreTrendPoint[]>(() => {
@@ -502,28 +516,11 @@ const ExamResultPage: React.FC = () => {
     };
 
     const resultDate = result?.submittedAt ? new Date(result.submittedAt).toLocaleString() : 'N/A';
-    const feedbackScheduleEnd = result?.scheduleEnd ?? result?.exam?.scheduleEnd;
-    const feedbackScheduleEndMs = feedbackScheduleEnd
-        ? new Date(feedbackScheduleEnd).getTime()
-        : undefined;
-    const currentTime = useCurrentTime(feedbackScheduleEndMs);
 
     // AFTER_SUBMIT exams keep the first attempt's result hidden until the
-    // exam deadline passes. The server marks these payloads `isPending`, but
-    // we also re-derive the gate from the exam fields as a fallback.
-    const resultHidden = useMemo(() => {
-        if (result?.isPending) return true;
-        // Retakes always show results immediately
-        if (attemptNo > 1) return false;
-        const feedbackMode = result?.feedbackMode || result?.exam?.feedbackMode;
-        if (feedbackMode !== 'AFTER_SUBMIT') return false;
-        if (!feedbackScheduleEndMs) return false;
-        return feedbackScheduleEndMs > currentTime;
-    }, [result, attemptNo, feedbackScheduleEndMs, currentTime]);
-
-    // When the exam allows retakes, the first submission is the recorded one
-    // and every later attempt is for practice only.
-    const allowRetakes = Boolean(result?.exam?.allowRetakes);
+    // exam deadline passes; the shared outcome policy mirrors the server.
+    const resultHidden = outcome.resultsPending;
+    const allowRetakes = outcome.canRetake;
 
     if (loading) {
         return (
@@ -661,9 +658,13 @@ const ExamResultPage: React.FC = () => {
                         className="mb-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                     >
                         <div className="min-w-0">
-                            <p className="text-[13px] font-semibold text-amber-900">Practice retakes are open</p>
+                            <p className="text-[13px] font-semibold text-amber-900">
+                                {outcome.isPracticeAttempt ? 'Practice attempt' : 'Practice retakes are open'}
+                            </p>
                             <p className="mt-0.5 text-[12px] text-amber-800">
-                                Only your first attempt is recorded. Retakes are for your own practice.
+                                {outcome.isPracticeAttempt
+                                    ? 'This attempt is for practice. Only your first attempt is recorded.'
+                                    : 'Only your first attempt is recorded. Retakes are for your own practice.'}
                             </p>
                         </div>
                         <Button
