@@ -83,7 +83,7 @@ function NotifIcon({ type, entityType }: Pick<NotificationItem, 'type' | 'entity
 }
 
 const ICON_BG: Record<FilterKey, string> = {
-    all:        'bg-gray-50',
+    all:        'bg-slate-50',
     unread:     'bg-primary/10',
     exam:       'bg-violet-50',
     material:   'bg-blue-50',
@@ -93,7 +93,7 @@ const ICON_BG: Record<FilterKey, string> = {
 };
 
 const BADGE_COLOR: Record<FilterKey, string> = {
-    all:        'bg-gray-100 text-gray-500',
+    all:        'bg-slate-100 text-slate-500',
     unread:     'bg-primary/10 text-primary',
     exam:       'bg-violet-100 text-violet-600',
     material:   'bg-blue-100 text-blue-600',
@@ -109,7 +109,7 @@ type EnrichedNotif = NotificationItem & { category: FilterKey };
 const NotifRow: React.FC<{ n: EnrichedNotif; onRead: () => void }> = ({ n, onRead }) => (
     <div
         className={cn(
-            'group flex items-start gap-3 px-4 py-3 transition-colors hover:bg-gray-50/80',
+            'flex items-start gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80',
             !n.isRead && 'bg-primary/3',
         )}
     >
@@ -128,21 +128,21 @@ const NotifRow: React.FC<{ n: EnrichedNotif; onRead: () => void }> = ({ n, onRea
             <div className="flex items-start justify-between gap-3">
                 <p className={cn(
                     'text-sm leading-snug',
-                    n.isRead ? 'font-normal text-gray-600' : 'font-semibold text-gray-900',
+                    n.isRead ? 'font-normal text-slate-600' : 'font-semibold text-slate-900',
                 )}>
                     {n.title}
                 </p>
-                <span className="shrink-0 text-[11px] text-gray-400 tabular-nums mt-px">
+                <span className="shrink-0 text-xs text-slate-500 tabular-nums mt-px">
                     {formatTime(n.createdAt)}
                 </span>
             </div>
-            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-gray-500">
+            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
                 {n.message}
             </p>
             <div className="mt-1.5">
                 <Badge
                     className={cn(
-                        'h-4 rounded px-1.5 text-[9px] font-semibold uppercase tracking-wider border-0',
+                        'h-5 rounded-lg px-1.5 text-[11px] font-semibold uppercase tracking-wider border-0',
                         BADGE_COLOR[n.category],
                     )}
                 >
@@ -151,15 +151,16 @@ const NotifRow: React.FC<{ n: EnrichedNotif; onRead: () => void }> = ({ n, onRea
             </div>
         </div>
 
-        {/* mark-read — appears on hover */}
+        {/* mark-read */}
         {!n.isRead && (
             <button
+                type="button"
                 onClick={onRead}
+                aria-label={`Mark "${n.title}" as read`}
                 title="Mark as read"
-                className="mt-1 shrink-0 rounded p-1 text-gray-300 opacity-0 transition-opacity
-                           hover:bg-primary/10 hover:text-primary group-hover:opacity-100"
+                className="mt-1 shrink-0 flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
-                <Check size={13} />
+                <Check size={16} aria-hidden="true" />
             </button>
         )}
     </div>
@@ -211,10 +212,10 @@ const NotificationsPage: React.FC = () => {
         <div className="flex flex-col gap-4 font-lexend pb-8 w-full">
 
             {/* ── header ── */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h1 className="text-xl font-bold tracking-tight text-gray-900">Notifications</h1>
-                    <p className="mt-0.5 text-xs text-gray-400">
+                    <h1 className="text-[18px] font-semibold tracking-tight text-slate-900">Notifications</h1>
+                    <p className="mt-0.5 text-xs text-slate-500">
                         {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'} · Live updates enabled
                     </p>
                 </div>
@@ -222,19 +223,20 @@ const NotificationsPage: React.FC = () => {
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 rounded-lg text-gray-400 hover:text-gray-600"
+                        aria-label="Refresh notifications"
+                        className="h-9 w-9 rounded-lg text-slate-500 hover:text-slate-600"
                         onClick={refreshNotifications}
                         title="Refresh"
                     >
-                        <RefreshCw size={14} />
+                        <RefreshCw size={14} aria-hidden="true" />
                     </Button>
                     <Button
                         variant="outline"
-                        className="h-8 gap-1.5 rounded-lg border-gray-200 px-3 text-xs font-medium text-gray-600 disabled:opacity-40"
+                        className="h-9 gap-1.5 rounded-lg border-slate-200 px-3 text-xs font-medium text-slate-600 disabled:opacity-40"
                         onClick={markAllAsRead}
                         disabled={unreadCount === 0}
                     >
-                        <CheckCheck size={13} />
+                        <CheckCheck size={14} aria-hidden="true" />
                         Mark all read
                     </Button>
                 </div>
@@ -245,21 +247,23 @@ const NotificationsPage: React.FC = () => {
                 {FILTERS.map(f => (
                     <button
                         key={f.key}
+                        type="button"
                         onClick={() => setActiveFilter(f.key)}
+                        aria-pressed={activeFilter === f.key}
                         className={cn(
-                            'flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors',
+                            'flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
                             activeFilter === f.key
-                                ? 'bg-gray-900 text-white'
-                                : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700',
+                                ? 'bg-slate-900 text-white'
+                                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700',
                         )}
                     >
                         {f.label}
                         {counts[f.key] > 0 && (
                             <span className={cn(
-                                'rounded-full px-1.5 py-px text-[10px] font-semibold leading-none',
+                                'rounded-full px-1.5 py-px text-[11px] font-semibold leading-none',
                                 activeFilter === f.key
                                     ? 'bg-white/20 text-white'
-                                    : 'bg-gray-100 text-gray-500',
+                                    : 'bg-slate-100 text-slate-500',
                             )}>
                                 {counts[f.key]}
                             </span>
@@ -269,31 +273,31 @@ const NotificationsPage: React.FC = () => {
             </div>
 
             {/* ── feed ── */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
                 {loading ? (
                     /* skeleton rows */
-                    <div className="divide-y divide-gray-100">
+                    <div className="divide-y divide-slate-100">
                         {[...Array(5)].map((_, i) => (
                             <div key={i} className="flex animate-pulse items-start gap-3 px-4 py-3">
-                                <div className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-gray-100" />
-                                <div className="h-8 w-8 shrink-0 rounded-lg bg-gray-100" />
+                                <div className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-slate-100" />
+                                <div className="h-8 w-8 shrink-0 rounded-lg bg-slate-100" />
                                 <div className="flex-1 space-y-2 py-0.5">
-                                    <div className="h-3 w-2/3 rounded bg-gray-100" />
-                                    <div className="h-2.5 w-5/6 rounded bg-gray-100" />
+                                    <div className="h-3 w-2/3 rounded bg-slate-100" />
+                                    <div className="h-2.5 w-5/6 rounded bg-slate-100" />
                                 </div>
                             </div>
                         ))}
                     </div>
                 ) : grouped.length > 0 ? (
-                    <div className="divide-y divide-gray-100">
+                    <div className="divide-y divide-slate-100">
                         {grouped.map(({ label, items }) => (
                             <div key={label}>
                                 {/* date bucket header */}
-                                <div className="flex items-center gap-2 border-b border-gray-100 bg-gray-50/70 px-4 py-2">
-                                    <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                                <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2">
+                                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
                                         {label}
                                     </span>
-                                    <span className="text-[10px] font-medium text-gray-300">{items.length}</span>
+                                    <span className="text-[11px] font-medium text-slate-500">{items.length}</span>
                                 </div>
 
                                 {/* notification rows */}
@@ -301,7 +305,7 @@ const NotificationsPage: React.FC = () => {
                                     <React.Fragment key={n.id}>
                                         <NotifRow n={n} onRead={() => markAsRead(n.id)} />
                                         {idx < items.length - 1 && (
-                                            <div className="ml-17 border-b border-gray-50" />
+                                            <div className="border-b border-slate-100" />
                                         )}
                                     </React.Fragment>
                                 ))}
@@ -311,12 +315,12 @@ const NotificationsPage: React.FC = () => {
                 ) : (
                     /* empty state */
                     <div className="flex flex-col items-center justify-center gap-3 py-16">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gray-50">
-                            <Inbox size={22} className="text-gray-300" />
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-50">
+                            <Inbox size={22} className="text-slate-500" aria-hidden="true" />
                         </div>
                         <div className="text-center">
-                            <p className="text-sm font-medium text-gray-500">No notifications</p>
-                            <p className="mt-0.5 text-xs text-gray-400">
+                            <p className="text-sm font-medium text-slate-500">No notifications</p>
+                            <p className="mt-0.5 text-xs text-slate-500">
                                 {activeFilter !== 'all'
                                     ? 'Try switching to a different filter.'
                                     : "You're all caught up!"}

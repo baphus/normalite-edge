@@ -156,7 +156,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="flex flex-col gap-3 px-4 pb-6 font-lexend sm:px-6 lg:px-8">
+            <div className="flex flex-col gap-3 pb-6 font-lexend">
                 <BackToStudyHub />
                 <div className="flex flex-col gap-2">
                     <Skeleton className="h-5 w-72" />
@@ -175,7 +175,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
 
     if (error || !deck) {
         return (
-            <div className="flex flex-col gap-3 px-4 pb-6 font-lexend sm:px-6 lg:px-8">
+            <div className="flex flex-col gap-3 pb-6 font-lexend">
                 {/* The header is not rendered on this branch, so the only route
                     back would otherwise be the sidebar. */}
                 <BackToStudyHub />
@@ -191,7 +191,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
                         error ? (
                             <Button
                                 variant="outline"
-                                className="h-8 rounded-lg border-slate-200 text-[12px] font-semibold active:scale-[0.97] transition-all duration-150"
+                                className="h-9 rounded-lg border-slate-200 text-xs font-semibold active:scale-[0.97] transition-all duration-150"
                                 onClick={() => void loadDeck()}
                             >
                                 Retry
@@ -204,7 +204,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
     }
 
     return (
-        <div className="flex flex-col gap-3 px-4 pb-20 font-lexend sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-3 pb-20 font-lexend">
             {/* Offline notice — the cached copy is served, say so up front. */}
             {fromCache && (
                 <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
@@ -219,7 +219,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
             <header data-guide="material-header" className="flex flex-col gap-2">
                 <BackToStudyHub />
 
-                <h1 className="text-[22px] font-bold tracking-tight text-slate-900">
+                <h1 className="text-[18px] font-semibold tracking-tight text-slate-900">
                     {deck.title || 'Untitled material'}
                 </h1>
 
@@ -337,7 +337,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
             >
                 <Button
                     data-guide="material-start-btn"
-                    className="pointer-events-auto h-11 gap-2.5 rounded-full bg-gradient-to-r from-primary to-primary/90 px-7 text-[14px] font-bold text-white shadow-lg shadow-primary/30 ring-1 ring-white/20 ring-offset-1 ring-offset-background transition-all duration-200 hover:shadow-xl hover:shadow-primary/40 hover:scale-[1.03] active:scale-[0.97] disabled:opacity-50 disabled:shadow-none disabled:hover:scale-100 animate-float-breathe"
+                    className="pointer-events-auto h-11 gap-2.5 rounded-xl bg-primary px-7 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
                     onClick={() => setStudyModalOpen(true)}
                     disabled={questionCount === 0}
                 >

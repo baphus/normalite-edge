@@ -197,7 +197,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <nav className="flex-1 overflow-y-auto px-2 py-2 space-y-3">
                 {visibleGroups.map((group) => (
                     <div key={group.label}>
-                        <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-white/25 select-none">
+                        <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/40 select-none">
                             {group.label}
                         </p>
                         <div className="space-y-0.5">
@@ -214,7 +214,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                                     data-guide-nav={item.href}
                                     badge={
                                         item.href === '/notifications' && unreadCount > 0 ? (
-                                            <span className="ml-auto flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-white">
+                                            <span className="ml-auto flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-white">
                                                 {unreadCount > 99 ? '99+' : unreadCount}
                                             </span>
                                         ) : undefined
@@ -265,7 +265,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                             </p>
                         )}
                         {profileMeta.lineTwo && (
-                            <p className="line-clamp-2 text-xs font-medium leading-tight text-slate-400 dark:text-white/40">
+                            <p className="line-clamp-2 text-xs font-medium leading-tight text-slate-500 dark:text-white/40">
                                 {profileMeta.lineTwo}
                             </p>
                         )}
@@ -276,7 +276,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         if (isMobile) onClose?.();
                         logout();
                     }}
-                    className="flex h-8 w-full items-center gap-2.5 rounded-lg px-3 text-[12px] font-medium text-slate-400 dark:text-white/45 transition-colors hover:bg-red-50 dark:hover:bg-white/4 hover:text-red-500 dark:hover:text-red-400"
+                    className="flex h-8 w-full items-center gap-2.5 rounded-lg px-3 text-[12px] font-medium text-slate-500 dark:text-white/45 transition-colors hover:bg-red-50 dark:hover:bg-white/4 hover:text-red-500 dark:hover:text-red-400"
                 >
                     <LogOut className="h-3.5 w-3.5 shrink-0" />
                     Sign out

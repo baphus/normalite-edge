@@ -512,17 +512,17 @@ const ProfilePage: React.FC = () => {
         <div className="flex flex-col gap-3 font-lexend pb-6">
             <header className="flex items-center justify-between gap-4 flex-wrap">
                 <div>
-                    <h1 className="text-base font-bold text-gray-900 tracking-tight">Profile</h1>
-                    <p className="text-[11px] text-gray-400 mt-0.5">Keep your account details updated and track your exam performance.</p>
+                    <h1 className="text-[18px] font-semibold text-slate-900 tracking-tight">Profile</h1>
+                    <p className="text-xs text-slate-500 mt-0.5">Keep your account details updated and track your exam performance.</p>
                 </div>
                 <div className="flex items-center gap-2">
                     <Link
                         to="/calendar"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                     >
                         <CalendarDays size={13} aria-hidden="true" /> Calendar
                     </Link>
-                    <div className="text-[10px] uppercase tracking-wider font-semibold rounded-md border border-gray-200 bg-white px-2.5 py-1 text-gray-500">
+                    <div className="text-[11px] uppercase tracking-wider font-semibold rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-500">
                         {user?.role || 'User'}
                     </div>
                 </div>
@@ -545,35 +545,35 @@ const ProfilePage: React.FC = () => {
                     isUploadingPicture={isUploadingPicture}
                 />
 
-                <Card className="lg:col-span-8 border-gray-100 rounded-lg bg-white">
+                <Card className="lg:col-span-8 border-slate-100 rounded-lg bg-white">
                     <CardHeader className="p-4 pb-2">
-                        <CardTitle className="text-sm font-bold text-gray-900">Personal Information</CardTitle>
-                        <CardDescription className="text-[11px] text-gray-400">Update profile details used across the platform.</CardDescription>
+                        <CardTitle className="text-sm font-semibold text-slate-900">Personal Information</CardTitle>
+                        <CardDescription className="text-xs text-slate-500">Update profile details used across the platform.</CardDescription>
                     </CardHeader>
                     <CardContent className="p-4 pt-2 space-y-3">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">First Name</Label>
-                                <Input value={firstName} onChange={(event) => setFirstName(event.target.value)} className="h-9 rounded-md border-gray-200 text-xs" />
+                                <Label className="text-xs font-medium text-slate-600">First Name</Label>
+                                <Input value={firstName} onChange={(event) => setFirstName(event.target.value)} className="h-10 rounded-lg border-slate-200" />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Last Name</Label>
-                                <Input value={lastName} onChange={(event) => setLastName(event.target.value)} className="h-9 rounded-md border-gray-200 text-xs" />
+                                <Label className="text-xs font-medium text-slate-600">Last Name</Label>
+                                <Input value={lastName} onChange={(event) => setLastName(event.target.value)} className="h-10 rounded-lg border-slate-200" />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Middle Initial</Label>
+                                <Label className="text-xs font-medium text-slate-600">Middle Initial</Label>
                                 <Input
                                     value={middleInitial}
                                     onChange={(event) => setMiddleInitial(event.target.value.slice(0, 1).toUpperCase())}
                                     placeholder="M"
-                                    className="h-9 rounded-md border-gray-200 text-xs"
+                                    className="h-10 rounded-lg border-slate-200"
                                     maxLength={1}
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Suffix</Label>
+                                <Label className="text-xs font-medium text-slate-600">Suffix</Label>
                                 <Select value={suffix || NO_SUFFIX_VALUE} onValueChange={(value) => setSuffix(value === NO_SUFFIX_VALUE ? '' : value)}>
-                                    <SelectTrigger className="h-9 rounded-md border-gray-200 text-xs">
+                                    <SelectTrigger className="h-10 rounded-lg border-slate-200">
                                         <SelectValue placeholder="Select suffix" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -585,18 +585,18 @@ const ProfilePage: React.FC = () => {
                                 </Select>
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Email Address</Label>
+                                <Label className="text-xs font-medium text-slate-600">Email Address</Label>
                                 <div className="relative">
-                                    <Mail className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-300" size={14} />
-                                    <Input value={email} disabled className="pl-8 h-9 rounded-md border-gray-200 text-xs bg-gray-50" />
+                                    <Mail aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" size={14} />
+                                    <Input value={email} disabled className="pl-8 h-10 rounded-lg border-slate-200 bg-slate-50" />
                                 </div>
                             </div>
 
                             {canEditCampus && (
                                 <div className="space-y-1.5">
-                                    <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Campus</Label>
+                                    <Label className="text-xs font-medium text-slate-600">Campus</Label>
                                     <Select value={campusId} onValueChange={setCampusId} disabled={campusesLoading || campuses.length === 0}>
-                                        <SelectTrigger className="h-9 rounded-md border-gray-200 text-xs">
+                                        <SelectTrigger className="h-10 rounded-lg border-slate-200">
                                             <SelectValue placeholder={campusesLoading ? 'Loading campuses...' : 'Select campus'} />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -613,9 +613,9 @@ const ProfilePage: React.FC = () => {
                             {isReviewee && (
                                 <>
                                     <div className="space-y-1.5">
-                                        <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Program Track</Label>
+                                        <Label className="text-xs font-medium text-slate-600">Program Track</Label>
                                         <Select value={trackId} onValueChange={setTrackId} disabled={tracksLoading || tracks.length === 0}>
-                                            <SelectTrigger className="h-9 rounded-md border-gray-200 text-xs">
+                                            <SelectTrigger className="h-10 rounded-lg border-slate-200">
                                                 <SelectValue placeholder={tracksLoading ? 'Loading tracks...' : 'Select program track'} />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -628,9 +628,9 @@ const ProfilePage: React.FC = () => {
                                         </Select>
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Year</Label>
+                                        <Label className="text-xs font-medium text-slate-600">Year</Label>
                                         <Select value={yearLevel} onValueChange={setYearLevel}>
-                                            <SelectTrigger className="h-9 rounded-md border-gray-200 text-xs">
+                                            <SelectTrigger className="h-10 rounded-lg border-slate-200">
                                                 <SelectValue placeholder="Select year level" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -641,27 +641,27 @@ const ProfilePage: React.FC = () => {
                                         </Select>
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Section</Label>
-                                        <Input value={section} onChange={(event) => setSection(event.target.value)} placeholder="A" className="h-9 rounded-md border-gray-200 text-xs" />
+                                        <Label className="text-xs font-medium text-slate-600">Section</Label>
+                                        <Input value={section} onChange={(event) => setSection(event.target.value)} placeholder="A" className="h-10 rounded-lg border-slate-200" />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Student ID</Label>
-                                        <Input value={studentId} onChange={(event) => setStudentId(event.target.value)} placeholder="e.g. 2025-12345" className="h-9 rounded-md border-gray-200 text-xs" />
+                                        <Label className="text-xs font-medium text-slate-600">Student ID</Label>
+                                        <Input value={studentId} onChange={(event) => setStudentId(event.target.value)} placeholder="e.g. 2025-12345" className="h-10 rounded-lg border-slate-200" />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-[10px] uppercase tracking-wider font-semibold text-gray-400">Contact Number</Label>
-                                        <Input value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} placeholder="09XXXXXXXXX" className="h-9 rounded-md border-gray-200 text-xs" />
+                                        <Label className="text-xs font-medium text-slate-600">Contact Number</Label>
+                                        <Input value={contactNumber} onChange={(event) => setContactNumber(event.target.value)} placeholder="09XXXXXXXXX" className="h-10 rounded-lg border-slate-200" />
                                     </div>
                                 </>
                             )}
                         </div>
 
                         <div className="flex justify-end gap-2 pt-1">
-                            <Button variant="outline" className="h-8 rounded-md px-3 text-xs font-semibold border-gray-200" onClick={handleCancel}>Cancel</Button>
+                            <Button variant="outline" className="h-9 rounded-lg px-3 text-xs font-semibold border-slate-200" onClick={handleCancel}>Cancel</Button>
                             <Button
                                 onClick={() => void handleSaveProfile()}
                                 disabled={isSavingProfile || isUploadingPicture}
-                                className="h-8 rounded-md px-3 bg-primary hover:bg-primary/95 text-white font-semibold gap-1.5 text-xs"
+                                className="h-9 rounded-lg px-3 bg-primary hover:bg-primary/95 text-white font-semibold gap-1.5 text-xs"
                             >
                                 <Save size={13} /> {isSavingProfile ? 'Saving...' : 'Save Profile'}
                             </Button>
@@ -671,10 +671,10 @@ const ProfilePage: React.FC = () => {
             </div>
 
             {isReviewee && (
-                <Card className="border-gray-100 rounded-lg bg-white">
+                <Card className="border-slate-100 rounded-lg bg-white">
                     <CardHeader className="p-4 pb-2">
-                        <CardTitle className="text-sm font-bold text-gray-900">Exam Performance</CardTitle>
-                        <CardDescription className="text-[11px] text-gray-400">A quick, profile-level summary of your exam progress and speed.</CardDescription>
+                        <CardTitle className="text-sm font-semibold text-slate-900">Exam Performance</CardTitle>
+                        <CardDescription className="text-xs text-slate-500">A quick, profile-level summary of your exam progress and speed.</CardDescription>
                     </CardHeader>
                     <CardContent className="p-4 pt-2 space-y-3">
                         {isPerformanceLoading && (
@@ -692,65 +692,65 @@ const ProfilePage: React.FC = () => {
                         {!isPerformanceLoading && !performanceError && performance && (
                             <>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                                    <div className="rounded-md border border-gray-200 bg-gray-50 p-2.5">
-                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold flex items-center gap-1.5"><Trophy size={12} /> Highest Score</p>
-                                        <p className="text-sm font-bold text-gray-900 mt-1">{performance.highestScore ? formatPercent(performance.highestScore.percentage) : 'N/A'}</p>
-                                        <p className="text-[11px] text-gray-500 truncate">{performance.highestScore?.examTitle || 'No submitted exams yet'}</p>
+                                    <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                                        <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5"><Trophy size={12} /> Highest Score</p>
+                                        <p className="text-sm font-semibold text-slate-900 mt-1">{performance.highestScore ? formatPercent(performance.highestScore.percentage) : 'N/A'}</p>
+                                        <p className="text-xs text-slate-500 truncate">{performance.highestScore?.examTitle || 'No submitted exams yet'}</p>
                                     </div>
-                                    <div className="rounded-md border border-gray-200 bg-gray-50 p-2.5">
-                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold flex items-center gap-1.5"><BarChart3 size={12} /> Average Score</p>
-                                        <p className="text-sm font-bold text-gray-900 mt-1">{formatPercent(performance.averageScore)}</p>
-                                        <p className="text-[11px] text-gray-500">Across {performance.totalExamsAnswered} exam(s)</p>
+                                    <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                                        <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5"><BarChart3 size={12} /> Average Score</p>
+                                        <p className="text-sm font-semibold text-slate-900 mt-1">{formatPercent(performance.averageScore)}</p>
+                                        <p className="text-xs text-slate-500">Across {performance.totalExamsAnswered} exam(s)</p>
                                     </div>
-                                    <div className="rounded-md border border-gray-200 bg-gray-50 p-2.5">
-                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold flex items-center gap-1.5"><Timer size={12} /> Fastest Completion</p>
-                                        <p className="text-sm font-bold text-gray-900 mt-1">{performance.fastestCompletion ? formatDuration(performance.fastestCompletion.seconds) : 'N/A'}</p>
-                                        <p className="text-[11px] text-gray-500 truncate">{performance.fastestCompletion?.examTitle || 'No submitted exams yet'}</p>
+                                    <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                                        <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5"><Timer size={12} /> Fastest Completion</p>
+                                        <p className="text-sm font-semibold text-slate-900 mt-1">{performance.fastestCompletion ? formatDuration(performance.fastestCompletion.seconds) : 'N/A'}</p>
+                                        <p className="text-xs text-slate-500 truncate">{performance.fastestCompletion?.examTitle || 'No submitted exams yet'}</p>
                                     </div>
-                                    <div className="rounded-md border border-gray-200 bg-gray-50 p-2.5">
-                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold flex items-center gap-1.5"><Clock3 size={12} /> Avg Time / Question</p>
-                                        <p className="text-sm font-bold text-gray-900 mt-1">{formatDuration(performance.averageTimePerAnsweredQuestionSeconds)}</p>
-                                        <p className="text-[11px] text-gray-500">Based on answered items</p>
+                                    <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                                        <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5"><Clock3 size={12} /> Avg Time / Question</p>
+                                        <p className="text-sm font-semibold text-slate-900 mt-1">{formatDuration(performance.averageTimePerAnsweredQuestionSeconds)}</p>
+                                        <p className="text-xs text-slate-500">Based on answered items</p>
                                     </div>
-                                    <div className="rounded-md border border-gray-200 bg-gray-50 p-2.5">
-                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Exams Answered</p>
-                                        <p className="text-sm font-bold text-gray-900 mt-1">{performance.totalExamsAnswered}</p>
-                                        <p className="text-[11px] text-gray-500">Submitted attempts</p>
+                                    <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                                        <p className="text-xs font-medium text-slate-500">Exams Answered</p>
+                                        <p className="text-sm font-semibold text-slate-900 mt-1">{performance.totalExamsAnswered}</p>
+                                        <p className="text-xs text-slate-500">Submitted attempts</p>
                                     </div>
-                                    <div className="rounded-md border border-gray-200 bg-gray-50 p-2.5">
-                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Accuracy</p>
-                                        <p className="text-sm font-bold text-gray-900 mt-1">{formatPercent(performance.accuracy)}</p>
-                                        <p className="text-[11px] text-gray-500">Correct out of answered</p>
+                                    <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                                        <p className="text-xs font-medium text-slate-500">Accuracy</p>
+                                        <p className="text-sm font-semibold text-slate-900 mt-1">{formatPercent(performance.accuracy)}</p>
+                                        <p className="text-xs text-slate-500">Correct out of answered</p>
                                     </div>
-                                    <div className="rounded-md border border-gray-200 bg-gray-50 p-2.5">
-                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold flex items-center gap-1.5"><CheckCircle2 size={12} className="text-green-600" /> Correct Answers</p>
-                                        <p className="text-sm font-bold text-gray-900 mt-1">{performance.totals.correctAnswers}</p>
-                                        <p className="text-[11px] text-gray-500">Total correct selections</p>
+                                    <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                                        <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5"><CheckCircle2 size={12} className="text-green-600" /> Correct Answers</p>
+                                        <p className="text-sm font-semibold text-slate-900 mt-1">{performance.totals.correctAnswers}</p>
+                                        <p className="text-xs text-slate-500">Total correct selections</p>
                                     </div>
-                                    <div className="rounded-md border border-gray-200 bg-gray-50 p-2.5">
-                                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold flex items-center gap-1.5"><XCircle size={12} className="text-red-500" /> Wrong Answers</p>
-                                        <p className="text-sm font-bold text-gray-900 mt-1">{performance.totals.wrongAnswers}</p>
-                                        <p className="text-[11px] text-gray-500">Total incorrect selections</p>
+                                    <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                                        <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5"><XCircle size={12} className="text-red-500" /> Wrong Answers</p>
+                                        <p className="text-sm font-semibold text-slate-900 mt-1">{performance.totals.wrongAnswers}</p>
+                                        <p className="text-xs text-slate-500">Total incorrect selections</p>
                                     </div>
                                 </div>
 
-                                <div className="rounded-md border border-gray-200 bg-white">
-                                    <div className="px-3 py-2 border-b border-gray-100 flex items-center justify-between">
-                                        <p className="text-xs font-semibold text-gray-700">Recent Attempts</p>
-                                        <p className="text-[11px] text-gray-400">Avg completion: {formatDuration(performance.averageCompletionSeconds)}</p>
+                                <div className="rounded-md border border-slate-200 bg-white">
+                                    <div className="px-3 py-2 border-b border-slate-100 flex items-center justify-between">
+                                        <p className="text-xs font-semibold text-slate-700">Recent Attempts</p>
+                                        <p className="text-xs text-slate-500">Avg completion: {formatDuration(performance.averageCompletionSeconds)}</p>
                                     </div>
-                                    <div className="divide-y divide-gray-100">
+                                    <div className="divide-y divide-slate-100">
                                         {performance.recentAttempts.length === 0 && (
-                                            <div className="px-3 py-4 text-xs text-gray-500">No submitted attempts yet.</div>
+                                            <div className="px-3 py-4 text-xs text-slate-500">No submitted attempts yet.</div>
                                         )}
                                         {performance.recentAttempts.map((attempt) => (
                                             <div key={attempt.id} className="px-3 py-2.5 grid grid-cols-12 items-center gap-2">
                                                 <div className="col-span-6 min-w-0">
-                                                    <p className="text-xs font-semibold text-gray-800 truncate">{attempt.examTitle}</p>
-                                                    <p className="text-[11px] text-gray-400">{attempt.submittedAt ? new Date(attempt.submittedAt).toLocaleDateString() : 'No date'}</p>
+                                                    <p className="text-xs font-semibold text-slate-800 truncate">{attempt.examTitle}</p>
+                                                    <p className="text-xs text-slate-500">{attempt.submittedAt ? new Date(attempt.submittedAt).toLocaleDateString() : 'No date'}</p>
                                                 </div>
-                                                <div className="col-span-2 text-right text-xs font-semibold text-gray-700">{formatPercent(attempt.percentage)}</div>
-                                                <div className="col-span-4 text-right text-xs font-semibold text-gray-500">{formatDuration(attempt.timeSpentSeconds)}</div>
+                                                <div className="col-span-2 text-right text-xs font-semibold text-slate-700">{formatPercent(attempt.percentage)}</div>
+                                                <div className="col-span-4 text-right text-xs font-semibold text-slate-500">{formatDuration(attempt.timeSpentSeconds)}</div>
                                             </div>
                                         ))}
                                     </div>

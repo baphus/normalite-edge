@@ -38,7 +38,6 @@ import LogsPage from './pages/LogsPage';
 import CreateExamPage from './pages/CreateExamPage';
 import ManageExamViewPage from './pages/ManageExamViewPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
-import ZoomMeetingPage from './pages/ZoomMeetingPage';
 import StudentManagementPage from './pages/StudentManagementPage';
 import ProgramsPage from './pages/ProgramsPage';
 import CampusesPage from './pages/CampusesPage';
@@ -158,7 +157,6 @@ function App() {
 
                 {/* Shared Routes */}
                 <Route path="/conferences" element={<VideoConferencePage />} />
-                <Route path="/zoom-meeting" element={<ZoomMeetingPage />} />
                 <Route path="/calendar" element={<CalendarPage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

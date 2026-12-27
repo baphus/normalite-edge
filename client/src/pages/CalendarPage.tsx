@@ -233,33 +233,33 @@ const TimeSelect: React.FC<TimeSelectProps> = ({ value, onChange, label }) => {
 
     return (
         <div className="relative" ref={ref}>
-            <p className="text-xs font-medium text-gray-500 mb-1.5">{label}</p>
+            <p className="text-xs font-medium text-slate-500 mb-1.5">{label}</p>
             <button
                 type="button"
                 onClick={() => setOpen(o => !o)}
                 className={cn(
                     'h-9 w-full rounded-lg border flex items-center justify-between px-3 text-sm transition-all bg-white shadow-sm',
-                    value ? 'text-gray-900' : 'text-gray-400',
+                    value ? 'text-slate-900' : 'text-slate-500',
                     open
                         ? 'border-primary ring-2 ring-primary/10'
-                        : 'border-gray-200 hover:border-gray-300',
+                        : 'border-slate-200 hover:border-slate-300',
                 )}
             >
                 <span className="flex items-center gap-2">
-                    <Clock3 size={13} className="text-gray-400 shrink-0" />
+                    <Clock3 size={13} className="text-slate-500 shrink-0" />
                     {value ? formatTime(value) : 'Select time'}
                 </span>
-                <ChevronDown size={13} className={cn('text-gray-400 transition-transform duration-150', open && 'rotate-180')} />
+                <ChevronDown size={13} className={cn('text-slate-500 transition-transform duration-150', open && 'rotate-180')} />
             </button>
             {open && (
-                <div className="absolute z-40 top-full mt-1 left-0 right-0 rounded-xl border border-gray-150 bg-white shadow-xl overflow-hidden">
-                    <div className="px-3 pt-3 pb-2 border-b border-gray-100 space-y-1.5">
-                        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Custom time</p>
+                <div className="absolute z-40 top-full mt-1 left-0 right-0 rounded-xl border border-slate-150 bg-white shadow-xl overflow-hidden">
+                    <div className="px-3 pt-3 pb-2 border-b border-slate-100 space-y-1.5">
+                        <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Custom time</p>
                         <input
                             type="time"
                             defaultValue={value}
                             onChange={e => { if (e.target.value) { onChange(e.target.value); setOpen(false); } }}
-                            className="h-8 w-full rounded-lg border border-gray-200 px-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                            className="h-8 w-full rounded-lg border border-slate-200 px-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                         />
                     </div>
                     <div className="max-h-44 overflow-y-auto py-1" ref={listRef}>
@@ -273,7 +273,7 @@ const TimeSelect: React.FC<TimeSelectProps> = ({ value, onChange, label }) => {
                                     'w-full px-3 py-1.5 text-left text-xs font-medium transition-colors',
                                     value === slot.value
                                         ? 'bg-primary/8 text-primary font-semibold'
-                                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
+                                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
                                 )}
                             >
                                 {slot.label}
@@ -299,22 +299,22 @@ const StepIndicator: React.FC<{ current: number }> = ({ current }) => (
                 <React.Fragment key={step.id}>
                     <div className="flex flex-col items-center gap-1">
                         <div className={cn(
-                            'h-7 w-7 rounded-full flex items-center justify-center text-[11px] font-bold transition-all',
+                            'h-7 w-7 rounded-full flex items-center justify-center text-[11px] font-semibold transition-all',
                             done && 'bg-primary text-white',
                             active && 'bg-primary text-white ring-4 ring-primary/15',
-                            !done && !active && 'bg-gray-100 text-gray-400',
+                            !done && !active && 'bg-slate-100 text-slate-500',
                         )}>
                             {done ? <CheckCircle2 size={14} /> : step.id}
                         </div>
                         <span className={cn(
-                            'text-[10px] font-semibold uppercase tracking-wider',
-                            active ? 'text-primary' : done ? 'text-primary/50' : 'text-gray-400',
+                            'text-[11px] font-semibold uppercase tracking-wider',
+                            active ? 'text-primary' : done ? 'text-primary/50' : 'text-slate-500',
                         )}>
                             {step.label}
                         </span>
                     </div>
                     {idx < WIZARD_STEPS.length - 1 && (
-                        <div className={cn('flex-1 h-px mx-2 -mt-3 transition-colors', done ? 'bg-primary/30' : 'bg-gray-200')} />
+                        <div className={cn('flex-1 h-px mx-2 -mt-3 transition-colors', done ? 'bg-primary/30' : 'bg-slate-200')} />
                     )}
                 </React.Fragment>
             );
@@ -570,37 +570,39 @@ const CalendarPage: React.FC = () => {
 
     /* ── Render ─────────────────────────────────────────────────────────── */
     return (
-        <div className="flex flex-col h-full overflow-hidden bg-gray-50">
+        <div className="flex flex-col h-full overflow-hidden">
 
             {/* ── Toolbar ─────────────────────────────────────────────── */}
-            <div className="hidden md:flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 sm:px-4 lg:px-6 py-2 bg-white border-b border-gray-200/80">
+            <div className="hidden md:flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 sm:px-4 lg:px-6 py-2 bg-white border-b border-slate-200/80">
                 {/* Left: nav controls */}
                 <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
                     <button
                         onClick={goToToday}
-                        className="h-7 px-2.5 sm:px-3 rounded-lg border border-gray-200 text-[11px] sm:text-xs font-medium text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-colors shadow-sm"
+                        className="h-7 px-2.5 sm:px-3 rounded-lg border border-slate-200 text-[11px] sm:text-xs font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-sm"
                     >
                         Today
                     </button>
                     <div className="flex items-center">
                         <button
                             onClick={prevMonth}
-                            className="h-7 w-7 rounded-md flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                            aria-label="Previous month"
+                            className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                         >
                             <ChevronLeft size={15} />
                         </button>
                         <button
                             onClick={nextMonth}
-                            className="h-7 w-7 rounded-md flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                            aria-label="Next month"
+                            className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                         >
                             <ChevronRight size={15} />
                         </button>
                     </div>
-                    <h1 className="text-[13px] sm:text-[15px] font-semibold text-gray-900 tracking-tight truncate">
+                    <h1 className="text-[18px] font-semibold text-slate-900 tracking-tight truncate">
                         {MONTH_NAMES[viewMonth - 1]}{' '}
-                        <span className="text-gray-400 font-normal">{viewYear}</span>
+                        <span className="text-slate-500 font-normal">{viewYear}</span>
                     </h1>
-                    {loading && <Loader2 size={13} className="text-gray-400 animate-spin ml-1" />}
+                    {loading && <Loader2 size={13} className="text-slate-500 animate-spin ml-1" />}
                 </div>
 
                 {/* Right: legend + action */}
@@ -611,7 +613,7 @@ const CalendarPage: React.FC = () => {
                             ['bg-rose-500', 'Exam Closes'],
                             ['bg-violet-500', 'Conference'],
                         ] as [string, string][]).map(([bg, label]) => (
-                            <span key={label} className="flex items-center gap-1.5 text-[11px] font-medium text-gray-500">
+                            <span key={label} className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                                 <span className={cn('w-2 h-2 rounded-full shrink-0', bg)} />
                                 {label}
                             </span>
@@ -682,22 +684,22 @@ const CalendarPage: React.FC = () => {
                 )}
 
                 {/* Mobile: Apple-style month + daily agenda */}
-                <div className="md:hidden border-t border-gray-200/70 bg-white">
-                    <div className="m-3 rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-                        <div className="px-3 pt-3 pb-2 border-b border-gray-100">
+                <div className="md:hidden border-t border-slate-200/70 bg-white">
+                    <div className="m-3 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                        <div className="px-3 pt-3 pb-2 border-b border-slate-100">
                             <div className="flex items-center justify-between">
                                 <button
                                     onClick={prevMonth}
-                                    className="h-8 w-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                                    className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                                     aria-label="Previous month"
                                 >
                                     <ChevronLeft size={16} />
                                 </button>
                                 <div className="text-center">
-                                    <h1 className="text-base font-semibold text-gray-900 tracking-tight leading-tight">
+                                    <h1 className="text-[18px] font-semibold text-slate-900 tracking-tight leading-tight">
                                         {MONTH_NAMES[viewMonth - 1]}
                                     </h1>
-                                    <p className="text-[10px] font-semibold text-gray-400">{viewYear}</p>
+                                    <p className="text-xs font-semibold text-slate-500">{viewYear}</p>
                                 </div>
                                 <div className="flex items-center gap-1">
                                     {canManage && (
@@ -708,7 +710,7 @@ const CalendarPage: React.FC = () => {
                                                 const [y, mo, d] = dateStr.split('-').map(Number);
                                                 openNewExam(new Date(y, mo - 1, d));
                                             }}
-                                            className="h-7 w-7 rounded-lg flex items-center justify-center text-gray-500 hover:text-primary hover:bg-primary/8 transition-colors"
+                                            className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/8 transition-colors"
                                             aria-label="Add exam"
                                         >
                                             <Plus size={14} />
@@ -716,7 +718,7 @@ const CalendarPage: React.FC = () => {
                                     )}
                                     <button
                                         onClick={nextMonth}
-                                        className="h-8 w-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                                        className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                                         aria-label="Next month"
                                     >
                                         <ChevronRight size={16} />
@@ -725,7 +727,7 @@ const CalendarPage: React.FC = () => {
                             </div>
                             <div className="mt-2 grid grid-cols-7">
                                 {DAYS_OF_WEEK.map((d) => (
-                                    <span key={d} className="text-center text-[10px] font-semibold text-gray-400 py-1">
+                                    <span key={d} className="text-center text-[11px] font-semibold text-slate-500 py-1">
                                         {d.slice(0, 3)}
                                     </span>
                                 ))}
@@ -753,10 +755,10 @@ const CalendarPage: React.FC = () => {
                                                 <span className={cn(
                                                     'h-6 min-w-6 px-1 rounded-full inline-flex items-center justify-center text-[12px] font-semibold',
                                                     isSelected
-                                                        ? 'bg-gray-900 text-white'
+                                                        ? 'bg-slate-900 text-white'
                                                         : isToday
                                                             ? 'bg-primary/10 text-primary'
-                                                            : 'text-gray-700',
+                                                            : 'text-slate-700',
                                                 )}>
                                                     {day}
                                                 </span>
@@ -783,22 +785,22 @@ const CalendarPage: React.FC = () => {
                             </div>
                         </div>
 
-                        <div className="px-3 py-3 bg-gray-50/65 border-t border-gray-100">
+                        <div className="px-3 py-3 bg-slate-50/65 border-t border-slate-100">
                             {mobileAgendaDate && (() => {
                                 const d = new Date(mobileAgendaDate + 'T00:00:00');
                                 const isToday = mobileAgendaDate === todayKey;
                                 return (
                                     <div className="flex items-center justify-between mb-2">
                                         <div>
-                                            <p className="text-xs font-bold text-gray-800 leading-tight">
+                                            <p className="text-xs font-semibold text-slate-800 leading-tight">
                                                 {d.toLocaleDateString('en-US', { weekday: 'long' })}
                                             </p>
-                                            <p className="text-[10px] text-gray-400 leading-tight">
+                                            <p className="text-xs text-slate-500 leading-tight">
                                                 {d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                                             </p>
                                         </div>
                                         {isToday && (
-                                            <span className="text-[9px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-full">Today</span>
+                                            <span className="text-[11px] font-semibold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-full">Today</span>
                                         )}
                                     </div>
                                 );
@@ -806,15 +808,15 @@ const CalendarPage: React.FC = () => {
 
                             {!hasMonthEvents ? (
                                 <div className="flex flex-col items-center justify-center py-10 text-center px-2">
-                                    <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mb-3">
-                                        <CalendarDays size={20} className="text-gray-400" strokeWidth={1.6} />
+                                    <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mb-3">
+                                        <CalendarDays size={20} className="text-slate-500" strokeWidth={1.6} />
                                     </div>
-                                    <p className="text-sm font-semibold text-gray-500">No events this month</p>
-                                    <p className="text-xs text-gray-400 mt-1">Try adding a conference or checking another month.</p>
+                                    <p className="text-sm font-semibold text-slate-500">No events this month</p>
+                                    <p className="text-xs text-slate-500 mt-1">Try adding a conference or checking another month.</p>
                                 </div>
                             ) : mobileAgendaEvents.length === 0 ? (
-                                <div className="rounded-xl border border-dashed border-gray-200 bg-white px-3 py-6 text-center">
-                                    <p className="text-xs font-semibold text-gray-500">No events on this date.</p>
+                                <div className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-6 text-center">
+                                    <p className="text-xs font-semibold text-slate-500">No events on this date.</p>
                                 </div>
                             ) : (
                                 <div className="space-y-1.5">
@@ -823,7 +825,7 @@ const CalendarPage: React.FC = () => {
                                             key={ev.id}
                                             type="button"
                                             onClick={() => setSelectedDate(mobileAgendaDate)}
-                                            className="w-full rounded-xl border border-gray-100 bg-white px-3 py-2.5 text-left shadow-sm"
+                                            className="w-full rounded-xl border border-slate-100 bg-white px-3 py-2.5 text-left shadow-sm"
                                         >
                                             <div className="flex items-start gap-2.5">
                                                 <span className={cn(
@@ -833,16 +835,16 @@ const CalendarPage: React.FC = () => {
                                                     ev.type === 'conference' && 'bg-violet-500',
                                                 )} />
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="text-[12.5px] font-semibold text-gray-900 leading-tight truncate">{ev.title}</p>
+                                                    <p className="text-[13px] font-semibold text-slate-900 leading-tight truncate">{ev.title}</p>
                                                     <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                                                         {ev.time && (
-                                                            <span className="text-[10px] font-medium text-gray-500 inline-flex items-center gap-1">
-                                                                <Clock size={10} className="shrink-0" />
+                                                            <span className="text-xs font-medium text-slate-500 inline-flex items-center gap-1">
+                                                                <Clock size={12} className="shrink-0" />
                                                                 {formatTime(ev.time)}
                                                             </span>
                                                         )}
                                                         <span className={cn(
-                                                            'text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full',
+                                                            'text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full',
                                                             ev.type === 'exam_start' && 'bg-blue-50 text-blue-600',
                                                             ev.type === 'exam_deadline' && 'bg-rose-50 text-rose-600',
                                                             ev.type === 'conference' && 'bg-violet-50 text-violet-600',
@@ -865,14 +867,11 @@ const CalendarPage: React.FC = () => {
                     <div className="overflow-x-auto">
                         <div className="min-w-180">
                             {/* Sticky weekday header */}
-                            <div className="grid grid-cols-7 bg-white border-b border-gray-200/80 sticky top-0 z-10">
-                                {DAYS_OF_WEEK.map((d, i) => (
+                            <div className="grid grid-cols-7 bg-white border-b border-slate-200/80 sticky top-0 z-10">
+                                {DAYS_OF_WEEK.map((d) => (
                                     <div
                                         key={d}
-                                        className={cn(
-                                            'py-2.5 text-center text-[11px] font-semibold uppercase tracking-widest',
-                                            i === 0 || i === 6 ? 'text-gray-400' : 'text-gray-500',
-                                        )}
+                                        className="py-2.5 text-center text-[11px] font-semibold uppercase tracking-widest text-slate-500"
                                     >
                                         {d}
                                     </div>
@@ -880,13 +879,13 @@ const CalendarPage: React.FC = () => {
                             </div>
 
                             {/* Grid */}
-                            <div className="grid grid-cols-7 divide-x divide-y divide-gray-200/80 border-b border-gray-200/80">
+                            <div className="grid grid-cols-7 divide-x divide-y divide-slate-200/80 border-b border-slate-200/80">
                                 {cells.map((day, idx) => {
                                     if (!day) {
                                         return (
                                             <div
                                                 key={`empty-${idx}`}
-                                                className="min-h-28 bg-gray-50/70"
+                                                className="min-h-28 bg-slate-50/70"
                                             />
                                         );
                                     }
@@ -905,16 +904,16 @@ const CalendarPage: React.FC = () => {
                                     const overflow = dayEvents.length - 3;
 
                                     return (
-                                        <button
+                                        <div
                                             key={key}
                                             onClick={() => setSelectedDate(isSelected ? null : key)}
                                             className={cn(
-                                                'relative flex flex-col p-2 min-h-28 text-left transition-colors group',
+                                                'relative flex flex-col p-2 min-h-28 text-left transition-colors cursor-pointer',
                                                 isSelected
                                                     ? 'bg-blue-50/80 ring-inset ring-2 ring-primary/25'
                                                     : isWeekend
-                                                        ? 'bg-gray-50/70 hover:bg-gray-100/60'
-                                                        : 'bg-white hover:bg-gray-50/80',
+                                                        ? 'bg-slate-50/70 hover:bg-slate-100/60'
+                                                        : 'bg-white hover:bg-slate-50/80',
                                             )}
                                         >
                                             {/* Day number row */}
@@ -924,8 +923,9 @@ const CalendarPage: React.FC = () => {
                                                         <DropdownMenuTrigger asChild>
                                                             <button
                                                                 type="button"
+                                                                aria-label="Add event"
                                                                 title="Add event"
-                                                                className="h-5 w-5 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 text-gray-400 hover:text-primary hover:bg-primary/8 transition-all"
+                                                                className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-all"
                                                                 onClick={e => e.stopPropagation()}
                                                             >
                                                                 <Plus size={11} />
@@ -954,16 +954,25 @@ const CalendarPage: React.FC = () => {
                                                     </DropdownMenu>
                                                 ) : <span />}
                                                 <span className="flex items-center gap-1">
-                                                    <span className={cn(
-                                                        'text-[12px] font-semibold w-6 h-6 flex items-center justify-center rounded-full transition-colors',
-                                                        isToday
-                                                            ? 'bg-primary text-white'
-                                                            : isWeekend
-                                                                ? 'text-gray-400'
-                                                                : 'text-gray-700',
-                                                    )}>
+                                                    <button
+                                                        type="button"
+                                                        aria-pressed={isSelected}
+                                                        aria-label={`Select ${MONTH_NAMES[viewMonth - 1]} ${day}, ${viewYear}`}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setSelectedDate(isSelected ? null : key);
+                                                        }}
+                                                        className={cn(
+                                                            'text-[12px] font-semibold w-6 h-6 flex items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                                                            isToday
+                                                                ? 'bg-primary text-white'
+                                                                : isWeekend
+                                                                    ? 'text-slate-500'
+                                                                    : 'text-slate-700',
+                                                        )}
+                                                    >
                                                         {day}
-                                                    </span>
+                                                    </button>
                                                     {isStreakDay && (
                                                         <Flame size={11} className="text-orange-500 shrink-0" aria-label="Streak day" />
                                                     )}
@@ -976,7 +985,7 @@ const CalendarPage: React.FC = () => {
                                                     <div
                                                         key={ev.id}
                                                         className={cn(
-                                                            'flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold truncate leading-4',
+                                                            'flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold truncate leading-4',
                                                             EVENT_BAR[ev.type],
                                                         )}
                                                     >
@@ -984,12 +993,12 @@ const CalendarPage: React.FC = () => {
                                                     </div>
                                                 ))}
                                                 {overflow > 0 && (
-                                                    <span className="text-[10px] font-medium text-gray-400 pl-1.5">
+                                                    <span className="text-xs font-medium text-slate-500 pl-1.5">
                                                         +{overflow} more
                                                     </span>
                                                 )}
                                             </div>
-                                        </button>
+                                        </div>
                                     );
                                 })}
                             </div>
@@ -1000,15 +1009,15 @@ const CalendarPage: React.FC = () => {
             {/* ── Timeline (tablet/desktop) ─────────────────────────── */}
             {groupedEvents.length > 0 && (
                 <div className="hidden md:block">
-                    <div className="border-t border-gray-200/80 bg-white">
+                    <div className="border-t border-slate-200/80 bg-white">
                         {/* Header */}
                         <div className="flex items-center justify-between px-3 sm:px-4 lg:px-6 pt-4 sm:pt-5 pb-3">
                             <div className="flex items-center gap-2">
-                                <Clock3 size={14} className="text-gray-400" />
-                                <h2 className="text-xs sm:text-[13px] font-bold text-gray-800 tracking-tight">
+                                <Clock3 size={14} className="text-slate-500" />
+                                <h2 className="text-xs sm:text-[13px] font-semibold text-slate-800 tracking-tight">
                                     {MONTH_NAMES[viewMonth - 1]} Timeline
                                 </h2>
-                                <span className="text-[11px] font-semibold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+                                <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
                                     {events.length} event{events.length !== 1 ? 's' : ''}
                                 </span>
                             </div>
@@ -1028,23 +1037,23 @@ const CalendarPage: React.FC = () => {
                                         <div className="flex flex-col items-center w-11 sm:w-14 shrink-0">
                                             <div className={cn(
                                                 'flex flex-col items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl shrink-0 mt-1',
-                                                isToday ? 'bg-primary text-white shadow-sm' : isPast ? 'bg-gray-100' : 'bg-gray-50 border border-gray-200',
+                                                isToday ? 'bg-primary text-white shadow-sm' : isPast ? 'bg-slate-100' : 'bg-slate-50 border border-slate-200',
                                             )}>
                                                 <span className={cn(
-                                                    'text-[8px] sm:text-[9px] font-bold uppercase tracking-wider leading-none',
-                                                    isToday ? 'text-white/80' : 'text-gray-400',
+                                                    'text-[11px] font-semibold uppercase tracking-wider leading-none',
+                                                    isToday ? 'text-white/80' : 'text-slate-500',
                                                 )}>
                                                     {d.toLocaleDateString('en-US', { weekday: 'short' })}
                                                 </span>
                                                 <span className={cn(
-                                                    'text-[14px] sm:text-[17px] font-bold leading-tight',
-                                                    isToday ? 'text-white' : isPast ? 'text-gray-400' : 'text-gray-800',
+                                                    'text-[14px] sm:text-[17px] font-semibold leading-tight',
+                                                    isToday ? 'text-white' : isPast ? 'text-slate-500' : 'text-slate-800',
                                                 )}>
                                                     {d.getDate()}
                                                 </span>
                                             </div>
                                             {!isLast && (
-                                                <div className="w-px flex-1 bg-gray-200 mt-1.5 mb-0" style={{ minHeight: '12px' }} />
+                                                <div className="w-px flex-1 bg-slate-200 mt-1.5 mb-0" style={{ minHeight: '12px' }} />
                                             )}
                                         </div>
 
@@ -1060,8 +1069,8 @@ const CalendarPage: React.FC = () => {
                                                             'w-full flex flex-wrap sm:flex-nowrap items-start sm:items-center gap-2 sm:gap-3 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border text-left transition-all',
                                                             'hover:shadow-sm',
                                                             isPast
-                                                                ? 'bg-gray-50 border-gray-100 opacity-60 hover:opacity-90'
-                                                                : 'bg-white border-gray-100 shadow-sm hover:border-gray-200',
+                                                                ? 'bg-slate-50 border-slate-100 opacity-60 hover:opacity-90'
+                                                                : 'bg-white border-slate-100 shadow-sm hover:border-slate-200',
                                                         )}
                                                     >
                                                         {/* Color dot */}
@@ -1082,11 +1091,11 @@ const CalendarPage: React.FC = () => {
 
                                                         {/* Text */}
                                                         <span className="flex-1 min-w-0">
-                                                            <span className="block text-xs sm:text-[12.5px] font-semibold text-gray-800 truncate leading-tight">
+                                                            <span className="block text-xs sm:text-[13px] font-semibold text-slate-800 truncate leading-tight">
                                                                 {ev.title}
                                                             </span>
                                                             {ev.meta?.subject ? (
-                                                                <span className="block text-[10px] text-gray-400 truncate mt-0.5">
+                                                                <span className="block text-xs text-slate-500 truncate mt-0.5">
                                                                     {String(ev.meta.subject)}
                                                                 </span>
                                                             ) : null}
@@ -1095,13 +1104,13 @@ const CalendarPage: React.FC = () => {
                                                         {/* Right meta */}
                                                         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 w-full sm:w-auto justify-end pl-5 sm:pl-0">
                                                             {ev.time && (
-                                                                <span className="text-[10px] sm:text-[10.5px] font-medium text-gray-400 flex items-center gap-0.5">
-                                                                    <Clock size={9} className="shrink-0" />
+                                                                <span className="text-xs font-medium text-slate-500 flex items-center gap-0.5">
+                                                                    <Clock size={12} className="shrink-0" />
                                                                     {formatTime(ev.time)}
                                                                 </span>
                                                             )}
                                                             <span className={cn(
-                                                                'text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full',
+                                                                'text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full',
                                                                 ev.type === 'exam_start'    && 'bg-blue-50 text-blue-600',
                                                                 ev.type === 'exam_deadline' && 'bg-rose-50 text-rose-600',
                                                                 ev.type === 'conference'    && 'bg-violet-50 text-violet-600',
@@ -1124,18 +1133,18 @@ const CalendarPage: React.FC = () => {
 
             {/* ── Day Detail Sheet ───────────────────────────────────── */}
             <Sheet open={!!selectedDate} onOpenChange={open => { if (!open) setSelectedDate(null); }}>
-                <SheetContent className="w-full sm:max-w-100 bg-white border-l border-gray-200 p-0 flex flex-col shadow-2xl">
-                    <SheetHeader className="px-5 pt-5 pb-4 border-b border-gray-100 shrink-0">
+                <SheetContent className="w-full sm:max-w-100 bg-white border-l border-slate-200 p-0 flex flex-col shadow-2xl">
+                    <SheetHeader className="px-5 pt-5 pb-4 border-b border-slate-100 shrink-0">
                         <div className="flex items-start justify-between gap-3">
                             <div>
                                 {selectedDate && (() => {
                                     const d = new Date(selectedDate + 'T00:00:00');
                                     return (
                                         <>
-                                            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-0.5">
+                                            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 mb-0.5">
                                                 {d.toLocaleDateString('en-US', { weekday: 'long' })}
                                             </p>
-                                            <SheetTitle className="text-xl font-bold text-gray-900 leading-tight">
+                                            <SheetTitle className="text-xl font-semibold text-slate-900 leading-tight">
                                                 {d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                                             </SheetTitle>
                                         </>
@@ -1143,7 +1152,7 @@ const CalendarPage: React.FC = () => {
                                 })()}
                             </div>
                             {selectedEvents.length > 0 && (
-                                <span className="mt-1 shrink-0 inline-flex items-center text-[11px] font-semibold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
+                                <span className="mt-1 shrink-0 inline-flex items-center text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
                                     {selectedEvents.length} event{selectedEvents.length !== 1 ? 's' : ''}
                                 </span>
                             )}
@@ -1153,11 +1162,11 @@ const CalendarPage: React.FC = () => {
                     <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2.5">
                         {selectedEvents.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-20 text-center">
-                                <div className="w-14 h-14 rounded-2xl bg-gray-100 flex items-center justify-center mb-4">
-                                    <CalendarDays size={24} className="text-gray-400" strokeWidth={1.5} />
+                                <div className="w-14 h-14 rounded-xl bg-slate-100 flex items-center justify-center mb-4">
+                                    <CalendarDays size={24} className="text-slate-500" strokeWidth={1.5} />
                                 </div>
-                                <p className="text-sm font-semibold text-gray-500">Nothing scheduled</p>
-                                <p className="text-xs text-gray-400 mt-1">This day is clear</p>
+                                <p className="text-sm font-semibold text-slate-500">Nothing scheduled</p>
+                                <p className="text-xs text-slate-500 mt-1">This day is clear</p>
                                 {canManage && (
                                     <div className="flex items-center gap-2 mt-5">
                                         <Button
@@ -1209,11 +1218,11 @@ const CalendarPage: React.FC = () => {
                     </div>
 
                     {canManage && selectedEvents.length > 0 && (
-                        <div className="shrink-0 px-4 py-3.5 border-t border-gray-100">
+                        <div className="shrink-0 px-4 py-3.5 border-t border-slate-100">
                             <div className="flex items-center gap-2">
                                 <button
                                     type="button"
-                                    className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-xl border border-dashed border-gray-300 text-xs font-medium text-gray-400 hover:border-primary hover:text-primary hover:bg-primary/4 transition-all"
+                                    className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-xl border border-dashed border-slate-300 text-xs font-medium text-slate-500 hover:border-primary hover:text-primary hover:bg-primary/4 transition-all"
                                     onClick={() => {
                                         if (selectedDate) {
                                             const [y, mo, d] = selectedDate.split('-').map(Number);
@@ -1226,7 +1235,7 @@ const CalendarPage: React.FC = () => {
                                 </button>
                                 <button
                                     type="button"
-                                    className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-xl border border-dashed border-gray-300 text-xs font-medium text-gray-400 hover:border-primary hover:text-primary hover:bg-primary/4 transition-all"
+                                    className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-xl border border-dashed border-slate-300 text-xs font-medium text-slate-500 hover:border-primary hover:text-primary hover:bg-primary/4 transition-all"
                                     onClick={() => {
                                         if (selectedDate) {
                                             const [y, mo, d] = selectedDate.split('-').map(Number);
@@ -1253,12 +1262,12 @@ const CalendarPage: React.FC = () => {
 
             {/* ── Conference Wizard ────────────────────────────────────── */}
             <Dialog open={wizardOpen} onOpenChange={open => { if (!open) setWizardOpen(false); }}>
-                <DialogContent className="sm:max-w-md rounded-2xl">
+                <DialogContent className="sm:max-w-md rounded-xl">
                     <DialogHeader>
-                        <DialogTitle className="text-base font-bold text-gray-900">
+                        <DialogTitle className="text-base font-semibold text-slate-900">
                             {editingConferenceId ? 'Edit Conference' : 'New Conference'}
                         </DialogTitle>
-                        <DialogDescription className="text-xs text-gray-400">
+                        <DialogDescription className="text-xs text-slate-500">
                             {editingConferenceId
                                 ? 'Update conference details below.'
                                 : 'Schedule a video conference for students.'}
@@ -1274,7 +1283,7 @@ const CalendarPage: React.FC = () => {
                                 mode="single"
                                 selected={wizard.date}
                                 onSelect={d => setWizard(w => ({ ...w, date: d }))}
-                                className="rounded-xl border border-gray-100 shadow-sm"
+                                className="rounded-xl border border-slate-100 shadow-sm"
                             />
                             {wizardErrors.date && <p className="text-xs text-rose-500">{wizardErrors.date}</p>}
                         </div>
@@ -1288,10 +1297,10 @@ const CalendarPage: React.FC = () => {
                             <TimeSelect label="End Time" value={wizard.endTime} onChange={v => setWizard(w => ({ ...w, endTime: v }))} />
                             {wizardErrors.endTime && <p className="text-xs text-rose-500 -mt-2">{wizardErrors.endTime}</p>}
                             {wizard.startTime && wizard.endTime && wizard.endTime > wizard.startTime && (
-                                <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-100 rounded-xl px-3 py-2.5">
-                                    <Clock size={12} className="text-gray-400 shrink-0" />
-                                    <span className="text-xs text-gray-500">Duration:</span>
-                                    <span className="text-xs font-semibold text-gray-800">{calcDuration(wizard.startTime, wizard.endTime)}</span>
+                                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">
+                                    <Clock size={12} className="text-slate-500 shrink-0" />
+                                    <span className="text-xs text-slate-500">Duration:</span>
+                                    <span className="text-xs font-semibold text-slate-800">{calcDuration(wizard.startTime, wizard.endTime)}</span>
                                 </div>
                             )}
                         </div>
@@ -1301,7 +1310,7 @@ const CalendarPage: React.FC = () => {
                     {wizardStep === 3 && (
                         <div className="space-y-4">
                             <div className="space-y-1.5">
-                                <Label htmlFor="conf-title" className="text-xs font-medium text-gray-600">Conference Title</Label>
+                                <Label htmlFor="conf-title" className="text-xs font-medium text-slate-600">Conference Title</Label>
                                 <Input
                                     id="conf-title"
                                     placeholder="e.g. LET Review Session Q1"
@@ -1312,9 +1321,9 @@ const CalendarPage: React.FC = () => {
                                 {wizardErrors.title && <p className="text-xs text-rose-500">{wizardErrors.title}</p>}
                             </div>
                             <div className="space-y-1.5">
-                                <Label htmlFor="conf-link" className="text-xs font-medium text-gray-600">Meeting Link</Label>
+                                <Label htmlFor="conf-link" className="text-xs font-medium text-slate-600">Meeting Link</Label>
                                 <div className="relative">
-                                    <LinkIcon size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                                    <LinkIcon size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                                     <Input
                                         id="conf-link"
                                         placeholder="https://meet.google.com/..."
@@ -1326,11 +1335,11 @@ const CalendarPage: React.FC = () => {
                                 {wizardErrors.meetingLink && <p className="text-xs text-rose-500">{wizardErrors.meetingLink}</p>}
                             </div>
                             <div className="space-y-1.5">
-                                <Label htmlFor="conf-recording-link" className="text-xs font-medium text-gray-600">
-                                    Recording Link <span className="text-gray-400 font-normal">(optional)</span>
+                                <Label htmlFor="conf-recording-link" className="text-xs font-medium text-slate-600">
+                                    Recording Link <span className="text-slate-500 font-normal">(optional)</span>
                                 </Label>
                                 <div className="relative">
-                                    <LinkIcon size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                                    <LinkIcon size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                                     <Input
                                         id="conf-recording-link"
                                         placeholder="https://drive.google.com/..."
@@ -1342,8 +1351,8 @@ const CalendarPage: React.FC = () => {
                                 {wizardErrors.recordingLink && <p className="text-xs text-rose-500">{wizardErrors.recordingLink}</p>}
                             </div>
                             <div className="space-y-1.5">
-                                <Label htmlFor="conf-desc" className="text-xs font-medium text-gray-600">
-                                    Description <span className="text-gray-400 font-normal">(optional)</span>
+                                <Label htmlFor="conf-desc" className="text-xs font-medium text-slate-600">
+                                    Description <span className="text-slate-500 font-normal">(optional)</span>
                                 </Label>
                                 <Textarea
                                     id="conf-desc"
@@ -1355,15 +1364,15 @@ const CalendarPage: React.FC = () => {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <p className="text-xs font-medium text-gray-600">Program Track</p>
+                                <p className="text-xs font-medium text-slate-600">Program Track</p>
                                 <label className="flex items-center gap-2 cursor-pointer select-none">
                                     <input
                                         type="checkbox"
                                         checked={wizard.allPrograms}
                                         onChange={e => setWizard(w => ({ ...w, allPrograms: e.target.checked, programTracks: [] }))}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-slate-300"
                                     />
-                                    <span className="text-sm font-medium text-gray-700">All Programs</span>
+                                    <span className="text-sm font-medium text-slate-700">All Programs</span>
                                 </label>
                                 {!wizard.allPrograms && (
                                     <div className="flex flex-wrap gap-1.5 pt-1">
@@ -1381,7 +1390,7 @@ const CalendarPage: React.FC = () => {
                                                     'px-2.5 py-1 rounded-full text-xs font-medium border transition-all',
                                                     wizard.programTracks.includes(pt.id)
                                                         ? 'bg-primary text-white border-primary shadow-sm'
-                                                        : 'bg-white text-gray-600 border-gray-200 hover:border-primary/50 hover:text-primary',
+                                                        : 'bg-white text-slate-600 border-slate-200 hover:border-primary/50 hover:text-primary',
                                                 )}
                                             >
                                                 {pt.label}
@@ -1400,7 +1409,7 @@ const CalendarPage: React.FC = () => {
                         <Button
                             variant="ghost"
                             size="sm"
-                            className="text-xs text-gray-500 hover:text-gray-700"
+                            className="text-xs text-slate-500 hover:text-slate-700"
                             onClick={() => {
                                 if (wizardStep > 1) setWizardStep(s => s - 1);
                                 else setWizardOpen(false);
@@ -1426,11 +1435,11 @@ const CalendarPage: React.FC = () => {
 
             {/* ── Delete Confirm ───────────────────────────────────────── */}
             <Dialog open={!!deleteConferenceId} onOpenChange={open => { if (!open) setDeleteConferenceId(null); }}>
-                <DialogContent className="sm:max-w-sm rounded-2xl">
+                <DialogContent className="sm:max-w-sm rounded-xl">
                     <DialogHeader>
-                        <DialogTitle className="text-sm font-bold text-gray-900">Delete Conference</DialogTitle>
-                        <DialogDescription className="text-sm text-gray-500 leading-relaxed">
-                            <span className="font-semibold text-gray-700">{deleteConferenceTitle}</span> will be permanently removed. This cannot be undone.
+                        <DialogTitle className="text-sm font-semibold text-slate-900">Delete Conference</DialogTitle>
+                        <DialogDescription className="text-sm text-slate-500 leading-relaxed">
+                            <span className="font-semibold text-slate-700">{deleteConferenceTitle}</span> will be permanently removed. This cannot be undone.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2">
@@ -1470,7 +1479,7 @@ const EventCard: React.FC<EventCardProps> = ({
 
     return (
         <div className={cn(
-            'rounded-xl border-l-[3px] border border-gray-100 bg-white p-3.5 shadow-sm space-y-2',
+            'rounded-xl border-l-[3px] border border-slate-100 bg-white p-3.5 shadow-sm space-y-2',
             EVENT_ACCENT[event.type],
         )}>
             {/* Header row */}
@@ -1483,10 +1492,10 @@ const EventCard: React.FC<EventCardProps> = ({
                         {eventIcon[event.type]}
                     </span>
                     <div className="min-w-0">
-                        <p className="text-[12.5px] font-semibold text-gray-900 truncate leading-tight">{event.title}</p>
+                        <p className="text-[13px] font-semibold text-slate-900 truncate leading-tight">{event.title}</p>
                         {event.time && (
-                            <p className="text-[10px] text-gray-400 font-medium flex items-center gap-1 mt-0.5">
-                                <Clock size={9} />
+                            <p className="text-xs text-slate-500 font-medium flex items-center gap-1 mt-0.5">
+                                <Clock size={12} />
                                 {formatTime(event.time)}
                                 {event.type === 'conference' && event.meta?.endAt ? (
                                     <> – {formatTime(
@@ -1508,10 +1517,11 @@ const EventCard: React.FC<EventCardProps> = ({
                             href={safeExternalUrl(event.meta?.meetingLink)!}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="h-6 w-6 rounded flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors"
+                            aria-label="Join meeting"
                             title="Join meeting"
+                            className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/8 transition-colors"
                         >
-                            <ExternalLink size={11} />
+                            <ExternalLink size={14} />
                         </a>
                     ) : null}
                     {event.type === 'conference' && safeExternalUrl(event.meta?.recordingLink) ? (
@@ -1519,10 +1529,11 @@ const EventCard: React.FC<EventCardProps> = ({
                             href={safeExternalUrl(event.meta?.recordingLink)!}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="h-6 w-6 rounded flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors"
+                            aria-label="View recording"
                             title="View recording"
+                            className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/8 transition-colors"
                         >
-                            <Video size={11} />
+                            <Video size={14} />
                         </a>
                     ) : null}
                     {event.type === 'conference' && canManage && conferenceId && (
@@ -1530,18 +1541,20 @@ const EventCard: React.FC<EventCardProps> = ({
                             <button
                                 type="button"
                                 onClick={() => onEditConference(conferenceId)}
-                                className="h-6 w-6 rounded flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors"
-                                title="Edit"
+                                aria-label="Edit conference"
+                                title="Edit conference"
+                                className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/8 transition-colors"
                             >
-                                <Pencil size={11} />
+                                <Pencil size={14} />
                             </button>
                             <button
                                 type="button"
                                 onClick={() => onDeleteConference(conferenceId, event.title)}
-                                className="h-6 w-6 rounded flex items-center justify-center text-gray-300 hover:text-rose-500 hover:bg-rose-50 transition-colors"
-                                title="Delete"
+                                aria-label="Delete conference"
+                                title="Delete conference"
+                                className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-rose-500 hover:bg-rose-50 transition-colors"
                             >
-                                <Trash2 size={11} />
+                                <Trash2 size={14} />
                             </button>
                         </>
                     )}
@@ -1552,26 +1565,26 @@ const EventCard: React.FC<EventCardProps> = ({
             {event.type === 'conference' && (
                 <div className="space-y-1">
                     {event.meta?.host ? (
-                        <p className="text-[10px] text-gray-400 flex items-center gap-1">
-                            <Users size={9} /> Hosted by {String(event.meta.host)}
+                        <p className="text-xs text-slate-500 flex items-center gap-1">
+                            <Users size={12} /> Hosted by {String(event.meta.host)}
                         </p>
                     ) : null}
                     {event.meta?.programTrack ? (
-                        <Badge className="text-[9px] bg-violet-50 text-violet-600 border-violet-200 border h-4 px-1.5">
+                        <Badge className="text-[11px] bg-violet-50 text-violet-600 border-violet-200 border h-5 px-1.5">
                             {String(event.meta.programTrack)}
                         </Badge>
                     ) : null}
                     {event.meta?.description ? (
-                        <p className="text-[10px] text-gray-400 leading-relaxed">{String(event.meta.description)}</p>
+                        <p className="text-xs text-slate-500 leading-relaxed">{String(event.meta.description)}</p>
                     ) : null}
                     {safeExternalUrl(event.meta?.recordingLink) ? (
                         <a
                             href={safeExternalUrl(event.meta?.recordingLink)!}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[10px] font-semibold text-violet-600 hover:text-violet-700 hover:underline inline-flex items-center gap-1"
+                            className="text-xs font-semibold text-violet-600 hover:text-violet-700 hover:underline inline-flex items-center gap-1"
                         >
-                            <ExternalLink size={9} /> View recording
+                            <ExternalLink size={12} /> View recording
                         </a>
                     ) : null}
                 </div>
@@ -1579,8 +1592,8 @@ const EventCard: React.FC<EventCardProps> = ({
 
             {/* Exam meta */}
             {(event.type === 'exam_start' || event.type === 'exam_deadline') && event.meta?.subject ? (
-                <p className="text-[10px] text-gray-400 flex items-center gap-1">
-                    <FileText size={9} /> {String(event.meta.subject)}
+                <p className="text-xs text-slate-500 flex items-center gap-1">
+                    <FileText size={12} /> {String(event.meta.subject)}
                 </p>
             ) : null}
 
