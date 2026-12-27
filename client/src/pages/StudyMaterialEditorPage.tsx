@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { FileJson, FileUp, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { isAxiosError } from 'axios';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { uploadQuestionImageFromEvent } from '@/lib/questionImage';
 import { toast } from 'sonner';
 
@@ -90,7 +92,15 @@ const DeckEditorPage: React.FC = () => {
     const [subject, setSubject] = useState('');
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState<string | null>(null);
-    const [tracks, setTracks] = useState<TrackOption[]>([]);
+    const tracksQuery = useQuery({
+        queryKey: ['tracks'],
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const response = await api.get('/tracks');
+            return (response.data?.data || []) as TrackOption[];
+        },
+    });
+    const tracks = tracksQuery.data ?? [];
     const [selectedTrackIds, setSelectedTrackIds] = useState<string[]>([]);
     const [deckVisibility, setDeckVisibility] = useState<'DRAFT' | 'PUBLISHED'>('DRAFT');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -118,12 +128,6 @@ const DeckEditorPage: React.FC = () => {
     if (!isLoadingDeck && savedSnapshot === null) {
         setSavedSnapshot(snapshot);
     }
-
-    useEffect(() => {
-        api.get('/tracks')
-            .then((response) => setTracks(response.data?.data || []))
-            .catch((error) => console.error('Failed to load tracks', error));
-    }, []);
 
     useEffect(() => {
         if (!isEditing || !id) return;
@@ -366,6 +370,7 @@ const DeckEditorPage: React.FC = () => {
                         : 'Study material saved as draft.',
                 );
             }
+            void queryClient.invalidateQueries({ queryKey: ['decks'] });
             setSavedSnapshot(snapshot);
             navigate('/materials');
         } catch (error: unknown) {

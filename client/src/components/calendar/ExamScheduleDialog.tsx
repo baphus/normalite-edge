@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { cn } from '@/lib/utils';
 import { PROGRAM_TRACKS } from './programTracks';
 
@@ -112,6 +113,8 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
             }
 
             const res = await api.post('/exams', payload);
+            void queryClient.invalidateQueries({ queryKey: ['exams'] });
+            void queryClient.invalidateQueries({ queryKey: ['calendar'] });
             const examId = res.data?.data?.id as string | undefined;
 
             onOpenChange(false);

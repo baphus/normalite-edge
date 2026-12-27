@@ -19,7 +19,9 @@ import { exportAttemptReportToPdf } from '@/lib/examReportExport';
 import { getExamOutcome } from '@/lib/examOutcome';
 import api from '@/lib/axios';
 import { useStreakContext } from '@/contexts/StreakContext';
+import { useOptionalUserId } from '@/contexts/AuthContext';
 import { useCurrentTime } from '@/hooks/useCurrentTime';
+import { cacheExamSnapshot, getExamSnapshot } from '@/lib/offline-store';
 
 // ScoreHero fires the confetti overlay internally (tiered by score). The page
 // only holds the gates up long enough for the celebration to play, then drops
@@ -145,6 +147,7 @@ const ExamResultPage: React.FC = () => {
     const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
     const { refetchStreak } = useStreakContext();
+    const userId = useOptionalUserId();
     // Confetti should only fire when arriving straight from a submission,
     // not when revisiting a finished exam's result (ExamsPage, dropdown switches, etc.).
     const justSubmittedRef = useRef(
@@ -191,6 +194,10 @@ const ExamResultPage: React.FC = () => {
                 }
 
                 setSubmittedAttempts(submitted);
+                if (userId) {
+                    // Read-only offline copy; only submitted attempts are kept.
+                    void cacheExamSnapshot(userId, `attempts:${id}`, submitted).catch(() => undefined);
+                }
 
                 const queryAttemptId = searchParams.get('attemptId');
                 const selected = queryAttemptId && submitted.some((attempt) => attempt.id === queryAttemptId)
@@ -200,6 +207,22 @@ const ExamResultPage: React.FC = () => {
                 setAttemptId(selected);
                 setSearchParams({ attemptId: selected }, { replace: true });
             } catch (requestError: unknown) {
+                // Offline fallback: a previously viewed finished result for the
+                // attempt named in the URL can still be shown read-only.
+                const queryAttemptId = searchParams.get('attemptId');
+                if (userId && queryAttemptId) {
+                    const [cachedAttempts, cachedResult] = await Promise.all([
+                        getExamSnapshot<AttemptOption[]>(userId, `attempts:${id}`).catch(() => undefined),
+                        getExamSnapshot<unknown>(userId, `result:${queryAttemptId}`).catch(() => undefined),
+                    ]);
+                    if (cachedAttempts && cachedResult) {
+                        setSubmittedAttempts(cachedAttempts);
+                        setAttemptId(queryAttemptId);
+                        setError(null);
+                        return;
+                    }
+                }
+
                 const apiError = requestError as ApiErrorLike;
                 const message = apiError?.response?.data?.message || apiError?.message || 'Failed to load exam result.';
                 setError(message);
@@ -209,7 +232,7 @@ const ExamResultPage: React.FC = () => {
         };
 
         loadAttemptOptions();
-    }, [id, searchParams, setSearchParams]);
+    }, [id, searchParams, setSearchParams, userId]);
 
     useEffect(() => {
         const fetchResult = async () => {
@@ -219,23 +242,35 @@ const ExamResultPage: React.FC = () => {
                 setLoading(true);
                 setError(null);
                 const resultResponse = await api.get(`/attempts/${attemptId}/result`);
-                setResult(resultResponse.data.data);
+                const freshResult = resultResponse.data.data as ExamResultPayload;
+                setResult(freshResult);
+                if (userId) {
+                    void cacheExamSnapshot(userId, `result:${attemptId}`, freshResult).catch(() => undefined);
+                }
                 if (justSubmittedRef.current) {
                     justSubmittedRef.current = false;
                     setShowConfetti(true);
                     refetchStreak();
                 }
             } catch (requestError: unknown) {
-                const apiError = requestError as ApiErrorLike;
-                const message = apiError?.response?.data?.message || apiError?.message || 'Failed to load exam result.';
-                setError(message);
+                const cachedResult = userId
+                    ? await getExamSnapshot<ExamResultPayload>(userId, `result:${attemptId}`).catch(() => undefined)
+                    : undefined;
+                if (cachedResult) {
+                    setResult(cachedResult);
+                    setError(null);
+                } else {
+                    const apiError = requestError as ApiErrorLike;
+                    const message = apiError?.response?.data?.message || apiError?.message || 'Failed to load exam result.';
+                    setError(message);
+                }
             } finally {
                 setLoading(false);
             }
         };
 
         fetchResult();
-    }, [attemptId, refetchStreak]);
+    }, [attemptId, refetchStreak, userId]);
 
     // Drop the confetti gates a moment after they fire, so a later attempt
     // switch can never flip the tier gates and re-trigger a celebration.
@@ -289,7 +324,14 @@ const ExamResultPage: React.FC = () => {
                 });
 
                 setReviewQuestions(parsedQuestions);
+                if (userId) {
+                    void cacheExamSnapshot(userId, `review:${attemptId}`, parsedQuestions).catch(() => undefined);
+                }
             } catch {
+                const cachedReview = userId
+                    ? await getExamSnapshot<ReviewQuestionRow[]>(userId, `review:${attemptId}`).catch(() => undefined)
+                    : undefined;
+                if (cachedReview) setReviewQuestions(cachedReview);
                 // Review data is best-effort; keep whatever the result payload offers.
             } finally {
                 setLoading(false);
@@ -297,7 +339,7 @@ const ExamResultPage: React.FC = () => {
         };
 
         fetchReview();
-    }, [attemptId]);
+    }, [attemptId, userId]);
 
     const selectedAttemptMeta = useMemo(
         () => submittedAttempts.find((attempt) => attempt.id === attemptId) || null,

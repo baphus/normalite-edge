@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -32,54 +33,21 @@ const MaterialViewPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const [searchParams, setSearchParams] = useSearchParams();
 
-    const [material, setMaterial] = useState<MaterialDetails | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const [loading, setLoading] = useState(true);
-
-    const generationRef = useRef(0);
-
-    const loadMaterial = useCallback(() => {
-        if (!id) return Promise.resolve();
-        const generation = generationRef.current;
-        const stale = () => generation !== generationRef.current;
-
-        // All state updates run in promise callbacks so the effect that kicks
-        // off the load performs no synchronous setState calls.
-        return Promise.resolve()
-            .then(() => {
-                setLoading(true);
-                setError(null);
-                return api.get(`/decks/${id}?questions=true`);
-            })
-            .then((response) => {
-                if (stale()) return;
-                setMaterial((response.data?.data || null) as MaterialDetails | null);
-            })
-            .catch((loadErr) => {
-                if (stale()) return;
-                console.error('Failed to load deck details', loadErr);
-                setMaterial(null);
-                setError('Could not load this material');
-            })
-            .finally(() => {
-                if (!stale()) setLoading(false);
-            });
-    }, [id]);
-
-    useEffect(() => {
-        generationRef.current += 1;
-
-        if (!id) {
-            // Defer the error/loading updates to a microtask so the effect body
-            // performs no synchronous state updates.
-            Promise.resolve().then(() => {
-                setError('Missing material ID');
-                setLoading(false);
-            });
-            return;
-        }
-        void loadMaterial();
-    }, [id, loadMaterial]);
+    const materialQuery = useQuery({
+        queryKey: ['decks', 'detail', id],
+        enabled: Boolean(id),
+        queryFn: async () => {
+            const response = await api.get(`/decks/${id}?questions=true`);
+            return (response.data?.data || null) as MaterialDetails | null;
+        },
+    });
+    const material = materialQuery.isError ? null : (materialQuery.data ?? null);
+    const loading = Boolean(id) && materialQuery.isLoading;
+    const error = !id
+        ? 'Missing material ID'
+        : materialQuery.isError
+            ? 'Could not load this material'
+            : null;
 
     const tabParam = searchParams.get('tab');
     const activeTab: TabValue = isTabValue(tabParam) ? tabParam : 'overview';
@@ -134,7 +102,7 @@ const MaterialViewPage: React.FC = () => {
                 <BackToLibrary />
                 <CollectionError
                     message={error || 'Material not found'}
-                    onRetry={error ? () => void loadMaterial() : undefined}
+                    onRetry={id ? () => void materialQuery.refetch() : undefined}
                 />
             </div>
         );

@@ -1,5 +1,22 @@
 import prisma from '../config/db';
 import { ApiError } from '../utils/ApiError';
+import { TtlCache } from '../utils/ttlCache';
+
+// Reference data read on nearly every page; TTL guards multi-instance drift,
+// explicit invalidation keeps this process exact.
+const categoryListCache = new TtlCache<Awaited<ReturnType<typeof queryCategories>>>();
+const CATEGORY_TTL_MS = 60_000;
+
+function queryCategories() {
+    return prisma.category.findMany({
+        orderBy: { name: 'asc' },
+        include: {
+            _count: {
+                select: { exams: true, decks: true },
+            },
+        },
+    });
+}
 
 /**
  * Normalize category name: trim whitespace and title-case.
@@ -14,14 +31,7 @@ function normalizeCategoryName(name: string): string {
 
 export const categoryService = {
     async listCategories() {
-        return prisma.category.findMany({
-            orderBy: { name: 'asc' },
-            include: {
-                _count: {
-                    select: { exams: true, decks: true },
-                },
-            },
-        });
+        return categoryListCache.getOrSet('all', CATEGORY_TTL_MS, queryCategories);
     },
 
     async createCategory(name: string, color?: string | null) {
@@ -37,9 +47,11 @@ export const categoryService = {
         }
 
         try {
-            return await prisma.category.create({
+            const created = await prisma.category.create({
                 data: { name: normalized, color: color ?? null },
             });
+            categoryListCache.delete('all');
+            return created;
         } catch (error: any) {
             if (error.code === 'P2002') {
                 // Race condition - another request created it first
@@ -47,6 +59,7 @@ export const categoryService = {
                     where: { name: { equals: normalized, mode: 'insensitive' } },
                 });
                 if (raceWinner) {
+                    categoryListCache.delete('all');
                     return raceWinner;
                 }
             }
@@ -74,13 +87,15 @@ export const categoryService = {
             throw new ApiError(409, 'A category with this name already exists');
         }
 
-        return prisma.category.update({
+        const updated = await prisma.category.update({
             where: { id },
             data: {
                 name: normalized,
                 ...(color !== undefined ? { color: color?.trim() || null } : {}),
             },
         });
+        categoryListCache.delete('all');
+        return updated;
     },
 
     async deleteCategory(id: string) {
@@ -95,6 +110,7 @@ export const categoryService = {
             prisma.studyDeck.updateMany({ where: { categoryId: id }, data: { categoryId: null } }),
             prisma.category.delete({ where: { id } }),
         ]);
+        categoryListCache.delete('all');
 
         return category;
     },

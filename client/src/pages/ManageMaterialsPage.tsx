@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Plus, MoreHorizontal, Trash2, Eye, Edit } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import { ResourceTable, type ResourceColumn } from '@/components/manage/Resource
 import { StatusPill } from '@/components/manage/StatusPill';
 import { ResourceGrid } from '@/components/manage/ResourceGrid';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { formatShortDate } from '@/lib/formatters';
 import { useAuth } from '@/contexts/AuthContext';
@@ -94,9 +96,6 @@ const formatVisibilityTracks = (tracks: Track[]) => {
 
 const ManageMaterialsPage: React.FC = () => {
     const { user } = useAuth();
-    const [decks, setDecks] = useState<Deck[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
     const [view, setView] = useState<ManageView>('table');
 
     const [categoryFilters, setCategoryFilters] = useState<string[]>([]);
@@ -106,11 +105,10 @@ const ManageMaterialsPage: React.FC = () => {
 
     const userRole = user?.role;
 
-    const fetchManagedDecks = useCallback(async () => {
-        setIsLoading(true);
-        setError(null);
-
-        try {
+    const decksQuery = useQuery({
+        queryKey: ['decks', 'manage', user?.id, userRole],
+        enabled: Boolean(user),
+        queryFn: async () => {
             let result;
             let usedFallback = false;
 
@@ -128,27 +126,16 @@ const ManageMaterialsPage: React.FC = () => {
                 );
             }
 
-            setDecks(result.items.map(normalizeDeckItem));
-
             if (usedFallback) toast.info('Loaded materials using compatibility mode.');
             if (result.truncated) {
                 toast.warning('This library is unusually large — some materials may not be shown.');
             }
-        } catch (err) {
-            console.error('Failed to load managed materials', err);
-            setError('Could not load materials');
-        } finally {
-            setIsLoading(false);
-        }
-    }, [userRole]);
-
-    useEffect(() => {
-        if (!user) return;
-        const load = () => {
-            void fetchManagedDecks();
-        };
-        load();
-    }, [user, fetchManagedDecks]);
+            return result.items.map(normalizeDeckItem);
+        },
+    });
+    const decks = decksQuery.data ?? [];
+    const isLoading = decksQuery.isLoading;
+    const error = decksQuery.isError ? 'Could not load materials' : null;
 
     const getDisplayCreatorName = useCallback(
         (deck: Deck) => {
@@ -176,7 +163,11 @@ const ManageMaterialsPage: React.FC = () => {
         setDeleteDeckTarget(null);
         try {
             await api.delete(`/decks/${target.id}`);
-            setDecks((prev) => prev.filter((item) => item.id !== target.id));
+            queryClient.setQueryData<Deck[]>(
+                ['decks', 'manage', user?.id, userRole],
+                (prev) => (prev ?? []).filter((item) => item.id !== target.id),
+            );
+            void queryClient.invalidateQueries({ queryKey: ['decks'] });
             toast.success(`"${target.title}" has been deleted.`);
         } catch (err) {
             console.error('Failed to delete deck', err);
@@ -447,7 +438,7 @@ const ManageMaterialsPage: React.FC = () => {
                     caption="Study materials you manage"
                     state={tableState}
                     error={error}
-                    onRetry={() => void fetchManagedDecks()}
+                    onRetry={() => void decksQuery.refetch()}
                     filtersActive={chips.length > 0}
                     onClearFilters={clearAllFilters}
                     emptyTitle="No materials yet"
@@ -464,7 +455,7 @@ const ManageMaterialsPage: React.FC = () => {
                     caption="Study materials you manage"
                     state={tableState}
                     error={error}
-                    onRetry={() => void fetchManagedDecks()}
+                    onRetry={() => void decksQuery.refetch()}
                     filtersActive={chips.length > 0}
                     onClearFilters={clearAllFilters}
                     emptyTitle="No materials yet"

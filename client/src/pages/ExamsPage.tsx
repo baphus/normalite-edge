@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { BookOpen, Search } from 'lucide-react';
 import api from '@/lib/axios';
+import { useAuth } from '@/contexts/AuthContext';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { formatShortDate } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
@@ -297,33 +299,35 @@ function EmptyState({ isSearching }: { isSearching: boolean }) {
 /*  Main Component                                                            */
 /* -------------------------------------------------------------------------- */
 
+const NO_EXAMS: Exam[] = [];
+
 const ExamsPage: React.FC = () => {
     const navigate = useNavigate();
-    const [exams, setExams] = useState<Exam[]>([]);
-    const [loadState, setLoadState] = useState<'loading' | 'error' | 'ready'>('loading');
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const { user } = useAuth();
     const [search, setSearch] = useState('');
     const currentTime = useCurrentTime();
 
-    const fetchExams = useCallback(async () => {
-        setLoadState('loading');
-        setLoadError(null);
-        try {
+    // Exam availability can change while a student browses, so this stays
+    // fairly fresh; returning within 30s is served from cache instantly.
+    const examsQuery = useQuery({
+        queryKey: ['exams', 'list', user?.id],
+        enabled: Boolean(user?.id),
+        staleTime: 30_000,
+        queryFn: async () => {
             const { items } = await fetchAllPages<Exam>((page, limit) =>
                 api.get('/exams', { params: { page, limit } }),
             );
-            setExams(items);
-            setLoadState('ready');
-        } catch (error) {
-            console.error('Failed to fetch exams', error);
-            setLoadError('Something went wrong');
-            setLoadState('error');
-        }
-    }, []);
+            return items;
+        },
+    });
 
-    useEffect(() => {
-        void Promise.resolve().then(() => fetchExams());
-    }, [fetchExams]);
+    const exams = examsQuery.data ?? NO_EXAMS;
+    const loadState: 'loading' | 'error' | 'ready' = examsQuery.isPending
+        ? 'loading'
+        : examsQuery.isError && !examsQuery.data
+            ? 'error'
+            : 'ready';
+    const loadError = loadState === 'error' ? 'Something went wrong' : null;
 
     // Client-side search filtering
     const term = search.trim().toLowerCase();
@@ -418,7 +422,7 @@ const ExamsPage: React.FC = () => {
                     <Button
                         variant="outline"
                         className="mt-3 h-8 rounded-lg border-slate-200 bg-white px-3 text-[12px] font-semibold"
-                        onClick={() => void fetchExams()}
+                        onClick={() => void examsQuery.refetch()}
                     >
                         Try again
                     </Button>

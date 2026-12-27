@@ -1,4 +1,5 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
     Calendar as CalendarIcon,
     Clock3,
@@ -29,6 +30,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { isAxiosError } from 'axios';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { safeExternalUrl } from '@/lib/safeUrl';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
@@ -116,6 +118,8 @@ const INITIAL_WIZARD: WizardState = {
 /* ------------------------------------------------------------------ */
 /* Helpers                                                               */
 /* ------------------------------------------------------------------ */
+const EMPTY_SESSIONS: Session[] = [];
+
 const mapSession = (s: RawSession): Session => {
     const startAt = s.startAt ? new Date(s.startAt) : null;
     const endAt = s.endAt ? new Date(s.endAt) : null;
@@ -517,8 +521,21 @@ const SessionSection: React.FC<{
 /* ================================================================== */
 const VideoConferencePage: React.FC = () => {
     const { user } = useAuth();
-    const [sessions, setSessions] = useState<Session[]>([]);
-    const [loading, setLoading] = useState(true);
+    const sessionsQuery = useQuery({
+        queryKey: ['sessions'],
+        queryFn: async () => {
+            const res = await api.get('/sessions');
+            const payload = res.data?.data;
+            const list: RawSession[] = Array.isArray(payload)
+                ? payload
+                : Array.isArray(payload?.items)
+                    ? payload.items
+                    : [];
+            return list.map(mapSession);
+        },
+    });
+    const sessions = sessionsQuery.isError ? EMPTY_SESSIONS : (sessionsQuery.data ?? EMPTY_SESSIONS);
+    const loading = sessionsQuery.isLoading;
     const [sheetOpen, setSheetOpen] = useState(false);
     const [step, setStep] = useState(1);
     const [wizard, setWizard] = useState<WizardState>(INITIAL_WIZARD);
@@ -530,34 +547,6 @@ const VideoConferencePage: React.FC = () => {
     const [isDeleting, setIsDeleting] = useState(false);
 
     const canCreate = user?.role === 'ADMIN' || user?.role === 'REVIEWER';
-
-    /* ---------- fetch ---------- */
-    const fetchSessions = () => {
-        // All state updates run in promise callbacks so the effect that kicks
-        // off the fetch performs no synchronous setState calls.
-        return Promise.resolve()
-            .then(() => {
-                setLoading(true);
-                return api.get('/sessions');
-            })
-            .then((res) => {
-                const payload = res.data?.data;
-                const list = Array.isArray(payload)
-                    ? payload
-                    : Array.isArray(payload?.items)
-                        ? payload.items
-                        : [];
-                setSessions(list.map(mapSession));
-            })
-            .catch(() => {
-                setSessions([]);
-            })
-            .finally(() => {
-                setLoading(false);
-            });
-    };
-
-    useEffect(() => { fetchSessions(); }, []);
 
     /* ---------- grouping ---------- */
     const grouped = useMemo(() => {
@@ -687,9 +676,10 @@ const VideoConferencePage: React.FC = () => {
             } else {
                 await api.post('/sessions', payload);
             }
+            void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+            void queryClient.invalidateQueries({ queryKey: ['calendar'] });
 
             closeSheet();
-            await fetchSessions();
         } catch (err: unknown) {
             let apiMessage: string | undefined;
             let firstFieldError: string | undefined;
@@ -712,8 +702,9 @@ const VideoConferencePage: React.FC = () => {
         setIsDeleting(true);
         try {
             await api.delete(`/sessions/${deletingSession.id}`);
+            void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+            void queryClient.invalidateQueries({ queryKey: ['calendar'] });
             setDeletingSession(null);
-            await fetchSessions();
         } catch {
             // silently fail — could add a toast here
         } finally {

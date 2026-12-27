@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import RouteFallback from '@/components/RouteFallback';
+import { preloadRoute } from '@/lib/routePrefetch';
 import { AnimatePresence, motion } from 'motion/react';
 import Sidebar from './Sidebar';
 import BottomTabBar from '@/components/nav/BottomTabBar';
@@ -14,6 +16,25 @@ const DashboardLayout: React.FC = () => {
     const { reducedMotion: shouldReduceMotion } = useMotionPreference();
     const showGuideOverlay = user?.role === 'REVIEWEE';
     const showBottomBar = showGuideOverlay && user?.role === 'REVIEWEE';
+
+    // Warm the two primary destinations once the shell is idle so the first
+    // tap on mobile (no hover) still navigates without waiting on a chunk.
+    useEffect(() => {
+        if (!user?.id) return;
+        const routes = user.role === 'REVIEWEE' ? ['/study', '/exams'] : ['/materials', '/manage-exams'];
+        const run = () => routes.forEach(preloadRoute);
+        const win = window as typeof window & {
+            requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+            cancelIdleCallback?: (id: number) => void;
+        };
+        const idleId = win.requestIdleCallback?.(run, { timeout: 3000 });
+        const timeoutId = idleId === undefined ? window.setTimeout(run, 1200) : undefined;
+
+        return () => {
+            if (idleId !== undefined) win.cancelIdleCallback?.(idleId);
+            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        };
+    }, [user?.id, user?.role]);
 
     return (
         <div className="flex h-dvh items-stretch overflow-hidden bg-slate-50 dark:bg-slate-900 font-lexend">
@@ -38,7 +59,11 @@ const DashboardLayout: React.FC = () => {
                             exit={shouldReduceMotion ? {} : { opacity: 0 }}
                             transition={{ duration: 0.15 }}
                         >
-                            <Outlet />
+                            {/* Suspense sits inside the layout so a lazy page chunk
+                                never unmounts the sidebar or bottom tab bar. */}
+                            <Suspense fallback={<RouteFallback />}>
+                                <Outlet />
+                            </Suspense>
                         </motion.div>
                     </AnimatePresence>
                 </div>

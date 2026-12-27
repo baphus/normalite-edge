@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
@@ -52,6 +53,8 @@ const BackToLibrary: React.FC = () => (
     </Link>
 );
 
+const EMPTY_ATTEMPTS: AttemptItem[] = [];
+
 const ManageExamViewPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const { user } = useAuth();
@@ -60,127 +63,59 @@ const ManageExamViewPage: React.FC = () => {
     // Each resource settles on its own. Previously all three shared a Promise.all,
     // so a failure of the analytics call — the least important of the three —
     // discarded the exam and every attempt and rendered the whole page as an error.
-    const [exam, setExam] = useState<ExamDetails | null>(null);
-    const [examError, setExamError] = useState<string | null>(null);
-    const [examLoading, setExamLoading] = useState(true);
-
-    const [attempts, setAttempts] = useState<AttemptItem[]>([]);
-    const [attemptsError, setAttemptsError] = useState<string | null>(null);
-    const [attemptsLoading, setAttemptsLoading] = useState(true);
-
-    const [analytics, setAnalytics] = useState<SubmissionAnalytics | null>(null);
-
-    const [exportOpen, setExportOpen] = useState(false);
-    const [exporting, setExporting] = useState(false);
-
-    // Bumped whenever the route's exam id changes. Each loader captures the value
-    // current when it started and discards its own result if it has since moved on,
-    // so a slow response for the previous exam cannot overwrite the new one — or
-    // clear the new one's loading flag.
-    const generationRef = useRef(0);
-
-    const loadExam = useCallback(() => {
-        if (!id) return Promise.resolve();
-        const generation = generationRef.current;
-        const stale = () => generation !== generationRef.current;
-
-        // All state updates run in promise callbacks so the effect that kicks
-        // off the load performs no synchronous setState calls.
-        return Promise.resolve()
-            .then(() => {
-                setExamLoading(true);
-                setExamError(null);
-                return api.get(`/exams/${id}?questions=true`);
-            })
-            .then((response) => {
-                if (stale()) return;
-                setExam((response.data?.data || null) as ExamDetails | null);
-            })
-            .catch((error) => {
-                if (stale()) return;
-                console.error('Failed to load exam detail', error);
-                setExam(null);
-                setExamError('Could not load this exam');
-            })
-            .finally(() => {
-                if (!stale()) setExamLoading(false);
-            });
-    }, [id]);
-
-    const loadAttempts = useCallback(() => {
-        if (!id) return Promise.resolve();
-        const generation = generationRef.current;
-        const stale = () => generation !== generationRef.current;
-
-        return Promise.resolve()
-            .then(() => {
-                setAttemptsLoading(true);
-                setAttemptsError(null);
-                // No `limit` override: the server clamps page size to 100, and asking
-                // for more than it will serve is how a short page gets mistaken for
-                // the end of the list.
-                return fetchAllPages<AttemptItem>((page, limit) =>
-                    api.get('/attempts', { params: { examId: id, page, limit } }),
+    const examQuery = useQuery({
+        queryKey: ['exams', 'detail', id],
+        enabled: Boolean(id),
+        queryFn: async () => {
+            const response = await api.get(`/exams/${id}?questions=true`);
+            return (response.data?.data || null) as ExamDetails | null;
+        },
+    });
+    const attemptsQuery = useQuery({
+        queryKey: ['exams', 'attempts', id],
+        enabled: Boolean(id),
+        queryFn: async () => {
+            // No `limit` override: the server clamps page size to 100, and asking
+            // for more than it will serve is how a short page gets mistaken for
+            // the end of the list.
+            const result = await fetchAllPages<AttemptItem>((page, limit) =>
+                api.get('/attempts', { params: { examId: id, page, limit } }),
+            );
+            if (result.truncated) {
+                toast.warning(
+                    'This exam has an unusually large number of attempts — some may be missing from the table and from exports.',
                 );
-            })
-            .then((result) => {
-                if (stale()) return;
-                setAttempts(result.items);
-                if (result.truncated) {
-                    toast.warning(
-                        'This exam has an unusually large number of attempts — some may be missing from the table and from exports.',
-                    );
-                }
-            })
-            .catch((error) => {
-                if (stale()) return;
-                console.error('Failed to load exam attempts', error);
-                setAttempts([]);
-                setAttemptsError('Could not load submissions');
-            })
-            .finally(() => {
-                if (!stale()) setAttemptsLoading(false);
-            });
-    }, [id]);
-
+            }
+            return result.items;
+        },
+    });
     // Supplementary: supplies the schedule-end fallback and the plain-English
     // submission message, so a failure degrades those quietly rather than taking
     // the page down. The request is not optional despite its small payload — the
     // endpoint also closes exams whose deadline has passed.
-    const loadAnalytics = useCallback(() => {
-        if (!id) return Promise.resolve();
-        const generation = generationRef.current;
-        return Promise.resolve()
-            .then(() => api.get(`/exams/${id}/submission-analytics`))
-            .then((response) => {
-                if (generation !== generationRef.current) return;
-                setAnalytics((response.data?.data || null) as SubmissionAnalytics | null);
-            })
-            .catch((error) => {
-                if (generation !== generationRef.current) return;
-                console.error('Failed to load submission analytics', error);
-                setAnalytics(null);
-            });
-    }, [id]);
+    const analyticsQuery = useQuery({
+        queryKey: ['exams', 'analytics', id],
+        enabled: Boolean(id),
+        queryFn: async () => {
+            const response = await api.get(`/exams/${id}/submission-analytics`);
+            return (response.data?.data || null) as SubmissionAnalytics | null;
+        },
+    });
 
-    useEffect(() => {
-        // Invalidate anything still in flight for the previous exam before starting.
-        generationRef.current += 1;
+    const [exportOpen, setExportOpen] = useState(false);
+    const [exporting, setExporting] = useState(false);
 
-        if (!id) {
-            // Defer the error/loading updates to a microtask so the effect body
-            // performs no synchronous state updates.
-            Promise.resolve().then(() => {
-                setExamError('Missing exam ID');
-                setExamLoading(false);
-                setAttemptsLoading(false);
-            });
-            return;
-        }
-        void loadExam();
-        void loadAttempts();
-        void loadAnalytics();
-    }, [id, loadExam, loadAttempts, loadAnalytics]);
+    const exam = examQuery.isError ? null : (examQuery.data ?? null);
+    const examLoading = Boolean(id) && examQuery.isLoading;
+    const examError = !id
+        ? 'Missing exam ID'
+        : examQuery.isError
+            ? 'Could not load this exam'
+            : null;
+    const attempts = attemptsQuery.isError ? EMPTY_ATTEMPTS : (attemptsQuery.data ?? EMPTY_ATTEMPTS);
+    const attemptsLoading = Boolean(id) && attemptsQuery.isLoading;
+    const attemptsError = attemptsQuery.isError ? 'Could not load submissions' : null;
+    const analytics = analyticsQuery.isError ? null : (analyticsQuery.data ?? null);
 
     const tabParam = searchParams.get('tab');
     const activeTab: TabValue = isTabValue(tabParam) ? tabParam : 'results';
@@ -327,7 +262,7 @@ const ManageExamViewPage: React.FC = () => {
                 <BackToLibrary />
                 <CollectionError
                     message={examError || 'Exam not found'}
-                    onRetry={examError ? () => void loadExam() : undefined}
+                    onRetry={examQuery.isError ? () => void examQuery.refetch() : undefined}
                 />
             </div>
         );
@@ -378,7 +313,7 @@ const ManageExamViewPage: React.FC = () => {
                         topPrograms={topPrograms}
                         loading={attemptsLoading}
                         error={attemptsError}
-                        onRetry={() => void loadAttempts()}
+                        onRetry={() => void attemptsQuery.refetch()}
                     />
                 </TabsContent>
 
@@ -388,7 +323,7 @@ const ManageExamViewPage: React.FC = () => {
                         questionCount={questionCount}
                         state={attemptsState}
                         error={attemptsError}
-                        onRetry={() => void loadAttempts()}
+                        onRetry={() => void attemptsQuery.refetch()}
                     />
                 </TabsContent>
 

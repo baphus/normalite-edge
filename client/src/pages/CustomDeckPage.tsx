@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
     ArrowLeft,
@@ -21,6 +22,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { CategorySelect } from '@/components/CategorySelect';
 import { useAuth } from '@/contexts/AuthContext';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { parseCsvRecords } from '@/lib/parseCsvRecords';
 import { readUploadedText } from '@/lib/readUploadedText';
 import { toast } from 'sonner';
@@ -51,25 +53,19 @@ const CustomDeckPage: React.FC = () => {
     const [category, setCategory] = useState<string | null>(null);
     const [tags, setTags] = useState<string[]>([]);
     const [tagInput, setTagInput] = useState('');
-    const [tracks, setTracks] = useState<TrackOption[]>([]);
+    const tracksQuery = useQuery({
+        queryKey: ['tracks'],
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const response = await api.get('/tracks');
+            return (response.data?.data || []) as TrackOption[];
+        },
+    });
+    const tracks = tracksQuery.data ?? [];
     const [selectedTrackIds, setSelectedTrackIds] = useState<string[]>([]);
     const [cards, setCards] = useState<CardItem[]>([
         { id: '1', question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' }
     ]);
-
-    useEffect(() => {
-        const fetchTracks = async () => {
-            try {
-                const response = await api.get('/tracks');
-                const items = response.data?.data || [];
-                setTracks(items);
-            } catch (error) {
-                console.error('Failed to load tracks', error);
-            }
-        };
-
-        fetchTracks();
-    }, []);
 
     const toggleTrack = (trackId: string) => {
         setSelectedTrackIds((prev) =>
@@ -311,6 +307,7 @@ const CustomDeckPage: React.FC = () => {
             };
 
             await api.post('/decks', payload);
+            void queryClient.invalidateQueries({ queryKey: ['decks'] });
             toast.success('Deck created successfully!');
             navigate('/study');
         } catch (error) {

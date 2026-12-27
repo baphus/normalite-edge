@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
     ChevronLeft,
     ChevronRight,
@@ -80,37 +81,26 @@ const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0
 const firstDayOfWeek = (year: number, month: number) => new Date(year, month, 1).getDay();
 
 /* ─────────────────────────── component ─────────────────────────── */
+const NO_EVENTS: CalendarEvent[] = [];
+
 const CalendarEventsWidget: React.FC = () => {
     const now = new Date();
     const [viewYear, setViewYear] = useState(now.getFullYear());
     const [viewMonth, setViewMonth] = useState(now.getMonth()); // 0-based
-    const [events, setEvents] = useState<CalendarEvent[]>([]);
-    const [loading, setLoading] = useState(true);
     const [selectedDay, setSelectedDay] = useState<string | null>(null); // YYYY-MM-DD or null
 
     const todayYMD = toYMD(now);
 
-    /* fetch whenever viewYear/viewMonth changes */
-    useEffect(() => {
-        let cancelled = false;
-        // Defer the loading flag to a microtask so the effect body performs no
-        // synchronous setState calls (react-hooks/set-state-in-effect).
-        Promise.resolve()
-            .then(() => {
-                setLoading(true);
-                return api.get('/calendar', { params: { year: viewYear, month: viewMonth + 1 } });
-            })
-            .then((res) => {
-                if (!cancelled) setEvents((res.data?.data as CalendarEvent[]) || []);
-            })
-            .catch(() => {
-                if (!cancelled) setEvents([]);
-            })
-            .finally(() => {
-                if (!cancelled) setLoading(false);
-            });
-        return () => { cancelled = true; };
-    }, [viewYear, viewMonth]);
+    const eventsQuery = useQuery({
+        queryKey: ['calendar', viewYear, viewMonth + 1],
+        staleTime: 30_000,
+        queryFn: async () => {
+            const res = await api.get('/calendar', { params: { year: viewYear, month: viewMonth + 1 } });
+            return (res.data?.data as CalendarEvent[]) || [];
+        },
+    });
+    const events = eventsQuery.data ?? NO_EVENTS;
+    const loading = eventsQuery.isPending;
 
     /* build event lookup by date */
     const byDate = React.useMemo(() => {

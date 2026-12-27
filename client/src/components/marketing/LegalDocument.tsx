@@ -1,4 +1,5 @@
 import React from 'react';
+import { Gavel } from 'lucide-react';
 import MarketingLayout from '@/components/marketing/MarketingLayout';
 
 export type LegalSection = { id: string; heading: string; body: React.ReactNode };
@@ -19,7 +20,10 @@ const LegalDocument: React.FC<{
         <div className="mx-auto max-w-[820px] px-6 py-14 md:px-8 md:py-20">
             {/* Draft banner */}
             <div className="mb-10 flex items-start gap-3 rounded-xl border border-secondary/60 bg-secondary/10 p-4">
-                <span className="material-symbols-outlined mt-0.5 text-[20px] text-[#8a6a10] dark:text-secondary">gavel</span>
+                <Gavel
+                    aria-hidden="true"
+                    className="mt-0.5 h-5 w-5 shrink-0 text-[#8a6a10] dark:text-secondary"
+                />
                 <div>
                     <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8a6a10] dark:text-secondary">
                         Draft — pending legal review

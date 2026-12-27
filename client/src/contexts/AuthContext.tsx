@@ -5,6 +5,7 @@ import api from '../lib/axios';
 import { supabase, OAUTH_REDIRECT_URL } from '../lib/supabase';
 import { clearOfflineDataForUser } from '../lib/offline-store';
 import { processQueue, setActiveSyncUser } from '../lib/offline-sync';
+import { queryClient } from '../lib/queryClient';
 import { formatUserDisplayName } from '../lib/formatUserDisplayName';
 
 export interface User {
@@ -120,6 +121,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Sign-ins are recorded once per session so a re-render or a token refresh
     // does not produce duplicate audit entries.
     const reportedSessionRef = useRef<string | null>(null);
+
+    // Never let one account's cached API responses leak to the next account
+    // that signs in on the same browser.
+    const previousUserIdRef = useRef<string | null>(null);
+    useEffect(() => {
+        const previous = previousUserIdRef.current;
+        const next = user?.id ?? null;
+        if (previous && previous !== next) {
+            queryClient.clear();
+        }
+        previousUserIdRef.current = next;
+    }, [user?.id]);
 
     // The profile is keyed to the signed-in user id, not the session object:
     // Supabase hands out a fresh session on every token refresh, and reloading
@@ -265,6 +278,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 clearExamDrafts(user.id);
                 await clearOfflineDataForUser(user.id).catch(() => undefined);
             }
+            queryClient.clear();
             await supabase.auth.signOut();
             setUser(null);
             setPending(null);
@@ -315,3 +329,6 @@ export const useAuth = () => {
     }
     return context;
 };
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const useOptionalUserId = (): string | undefined => useContext(AuthContext)?.user?.id;

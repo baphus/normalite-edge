@@ -1,4 +1,4 @@
-import { describe, it, before } from 'node:test';
+import { describe, it, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Request, Response } from 'express';
 import type { SupabaseIdentity } from '../utils/supabaseJwt';
@@ -18,6 +18,7 @@ import type { SupabaseIdentity } from '../utils/supabaseJwt';
 let identity: SupabaseIdentity;
 let userRow: Record<string, unknown> | null = null;
 let requireRegistrationSession: (req: Request, res: Response, next: (err?: unknown) => void) => void;
+let invalidateAuthUser: (userId: string) => void;
 
 const GOOGLE_IDENTITY: SupabaseIdentity = {
     id: '33333333-3333-4333-8333-333333333333',
@@ -52,9 +53,16 @@ before(async () => {
     } as NodeModule;
 
     ({ requireRegistrationSession } = await import('../middleware/authenticate'));
+    ({ invalidateAuthUser } = await import('../services/authUserCache'));
 });
 
 describe('requireRegistrationSession', () => {
+    // The auth user lookup is cached for 15s; tests rewrite `userRow` in place,
+    // so drop the cached entry between cases (as mutating services do).
+    beforeEach(() => {
+        invalidateAuthUser(GOOGLE_IDENTITY.id);
+    });
+
     it('admits an eligible identity that has no account yet', async () => {
         identity = GOOGLE_IDENTITY;
         userRow = null;

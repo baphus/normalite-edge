@@ -1,4 +1,5 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import React, { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, BarChart3, CheckCircle2, Clock3, Mail, Timer, Trophy, XCircle } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -100,75 +101,61 @@ const StudentProfileViewPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navState = (location.state || null) as StudentSummaryState | null;
     const stateStudent = navState?.student;
-    const [profile, setProfile] = useState<StudentProfilePayload | null>(null);
-    const [loading, setLoading] = useState(!stateStudent);
-    const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        if (!stateStudent || profile) return;
-
-        // Seed the profile from navigation state on a microtask so the effect
-        // body performs no synchronous state updates (react-hooks/set-state-in-effect).
-        Promise.resolve().then(() => {
-            setProfile({
-                id: stateStudent.id,
-                email: stateStudent.email,
-                picture: stateStudent.picture || null,
-                firstName: stateStudent.name.split(' ').filter(Boolean)[0] || '',
-                lastName: stateStudent.name.split(' ').filter(Boolean).slice(1).join(' '),
-                status: stateStudent.status,
-                yearLevel: stateStudent.yearLevel,
-                section: stateStudent.section,
-                campus: stateStudent.campus ? { name: stateStudent.campus } : null,
-                track: stateStudent.programTrack ? { name: stateStudent.programTrack } : null,
-                performance: {
-                    totalExamsAnswered: Number(stateStudent.attempts || 0),
-                    averageScore: Number(stateStudent.avgPercentage || 0),
-                    averageCompletionSeconds: 0,
-                    averageTimePerAnsweredQuestionSeconds: 0,
-                    accuracy: 0,
-                    totals: {
-                        correctAnswers: 0,
-                        wrongAnswers: 0,
-                        answeredQuestions: 0,
-                        skippedQuestions: 0,
-                        questionsServed: 0,
-                    },
-                    highestScore: {
-                        percentage: Number(stateStudent.bestPercentage || 0),
-                        examTitle: 'Best attempt',
-                    },
-                    fastestCompletion: null,
+    const seededProfile = useMemo<StudentProfilePayload | null>(() => {
+        if (!stateStudent) return null;
+        return {
+            id: stateStudent.id,
+            email: stateStudent.email,
+            picture: stateStudent.picture || null,
+            firstName: stateStudent.name.split(' ').filter(Boolean)[0] || '',
+            lastName: stateStudent.name.split(' ').filter(Boolean).slice(1).join(' '),
+            status: stateStudent.status,
+            yearLevel: stateStudent.yearLevel,
+            section: stateStudent.section,
+            campus: stateStudent.campus ? { name: stateStudent.campus } : null,
+            track: stateStudent.programTrack ? { name: stateStudent.programTrack } : null,
+            performance: {
+                totalExamsAnswered: Number(stateStudent.attempts || 0),
+                averageScore: Number(stateStudent.avgPercentage || 0),
+                averageCompletionSeconds: 0,
+                averageTimePerAnsweredQuestionSeconds: 0,
+                accuracy: 0,
+                totals: {
+                    correctAnswers: 0,
+                    wrongAnswers: 0,
+                    answeredQuestions: 0,
+                    skippedQuestions: 0,
+                    questionsServed: 0,
                 },
-            });
-        });
-    }, [profile, stateStudent]);
-
-    useEffect(() => {
-        const fetchProfile = async () => {
-            if (!id) {
-                setError('Invalid student id.');
-                setLoading(false);
-                return;
-            }
-            try {
-                setLoading(true);
-                setError(null);
-                const response = await api.get(`/users/${id}/profile`);
-                setProfile((response.data?.data || null) as StudentProfilePayload | null);
-            } catch (fetchError: unknown) {
-                if (!stateStudent) {
-                    const message = typeof fetchError === 'object' && fetchError !== null && 'response' in fetchError
-                        ? ((fetchError as { response?: { data?: { message?: string } } }).response?.data?.message || 'Unable to load student profile.')
-                        : 'Unable to load student profile.';
-                    setError(message);
-                }
-            } finally {
-                setLoading(false);
-            }
+                highestScore: {
+                    percentage: Number(stateStudent.bestPercentage || 0),
+                    examTitle: 'Best attempt',
+                },
+                fastestCompletion: null,
+            },
         };
-        void fetchProfile();
-    }, [id, stateStudent]);
+    }, [stateStudent]);
+
+    const profileQuery = useQuery({
+        queryKey: ['users', 'profile', id],
+        enabled: Boolean(id),
+        placeholderData: seededProfile ?? undefined,
+        queryFn: async () => {
+            const response = await api.get(`/users/${id}/profile`);
+            return (response.data?.data || null) as StudentProfilePayload | null;
+        },
+    });
+
+    const profile = profileQuery.isSuccess
+        ? (profileQuery.data ?? null)
+        : (profileQuery.data ?? seededProfile);
+    const loading = Boolean(id) && profileQuery.isPending && !profile;
+    const error = !id
+        ? 'Invalid student id.'
+        : profileQuery.isError && !profile
+            ? ((profileQuery.error as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Unable to load student profile.')
+            : null;
 
     const displayName = formatUserDisplayName({
         firstName: profile?.firstName || '',

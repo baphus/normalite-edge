@@ -1,5 +1,18 @@
 import prisma from '../config/db';
 import { ApiError } from '../utils/ApiError';
+import { TtlCache } from '../utils/ttlCache';
+
+type TrackRow = {
+    id: string;
+    name: string;
+    code: string | null;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+};
+
+const trackListCache = new TtlCache<TrackRow[]>();
+const TRACK_TTL_MS = 60_000;
 
 export class TrackService {
     private normalizeTrack(track: {
@@ -53,18 +66,20 @@ export class TrackService {
     }
 
     async listTracks() {
-        const tracks = await prisma.track.findMany({
-            where: { isActive: true },
-            orderBy: { name: 'asc' },
-            select: {
-                id: true,
-                name: true,
-                code: true,
-                isActive: true,
-                createdAt: true,
-                updatedAt: true,
-            },
-        });
+        const tracks = await trackListCache.getOrSet('all', TRACK_TTL_MS, () =>
+            prisma.track.findMany({
+                where: { isActive: true },
+                orderBy: { name: 'asc' },
+                select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    isActive: true,
+                    createdAt: true,
+                    updatedAt: true,
+                },
+            }),
+        );
 
         return tracks.map((track) => this.normalizeTrack(track));
     }
@@ -94,6 +109,7 @@ export class TrackService {
             });
         });
 
+        trackListCache.delete('all');
         return this.normalizeTrack(track);
     }
 
@@ -169,6 +185,7 @@ export class TrackService {
             return updated;
         });
 
+        trackListCache.delete('all');
         return this.normalizeTrack(updatedTrack);
     }
 
@@ -221,6 +238,7 @@ export class TrackService {
             return existing;
         });
 
+        trackListCache.delete('all');
         return this.normalizeTrack(deletedTrack);
     }
 }

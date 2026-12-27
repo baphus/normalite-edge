@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { preloadRoute } from '@/lib/routePrefetch';
 import { useMotionPreference } from '@/contexts/MotionContext';
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
@@ -50,6 +51,9 @@ export const NavItem: React.FC<NavItemProps> = ({
         <NavLink
             to={to}
             onClick={onClick}
+            onMouseEnter={() => preloadRoute(to)}
+            onFocus={() => preloadRoute(to)}
+            onTouchStart={() => preloadRoute(to)}
             data-guide-nav={dataGuideNav}
             className={cn(
                 'relative flex items-center rounded-lg font-medium transition-[background-color,color,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0d0f14]',

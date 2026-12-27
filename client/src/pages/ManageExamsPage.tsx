@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
     Plus,
@@ -32,6 +33,7 @@ import { StatusPill, type StatusTone } from '@/components/manage/StatusPill';
 import { ResourceGrid } from '@/components/manage/ResourceGrid';
 import { isAxiosError } from 'axios';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { fetchAllPages, extractListPayload } from '@/lib/fetchAllPages';
 import { formatShortDate, formatDurationMinutes } from '@/lib/formatters';
 import { useAuth } from '@/contexts/AuthContext';
@@ -196,11 +198,6 @@ const ManageExamsPage: React.FC = () => {
     const { user } = useAuth();
     const isReviewer = user?.role === 'REVIEWER';
 
-    const [exams, setExams] = useState<Exam[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string | null>(null);
-    const [trackOptions, setTrackOptions] = useState<TrackOption[]>([]);
-    const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
     const [view, setView] = useState<ManageView>('table');
 
     const [statusFilters, setStatusFilters] = useState<Exam['status'][]>([]);
@@ -233,45 +230,45 @@ const ManageExamsPage: React.FC = () => {
     // during render while still tracking "now" for this page session.
     const [now] = useState(() => Date.now());
 
-    const fetchManagedExams = useCallback(async () => {
-        setLoading(true);
-        setLoadError(null);
-        try {
-            const [examsResult, tracksResponse] = await Promise.all([
-                fetchAllPages<ManagedExamApi>((page, limit) =>
-                    api.get('/exams/managed', { params: { page, limit } }),
-                ),
-                api.get('/tracks'),
-            ]);
+    const tracksQuery = useQuery({
+        queryKey: ['tracks'],
+        queryFn: async () => {
+            const response = await api.get('/tracks');
+            return extractListPayload<TrackOption>(response);
+        },
+        staleTime: 10 * 60_000,
+    });
+    const trackOptions = tracksQuery.data ?? [];
 
-            const tracks = extractListPayload<TrackOption>(tracksResponse);
-            setTrackOptions(tracks);
-            setExams(examsResult.items.map((exam) => mapExam(exam, tracks)));
+    const categoriesQuery = useQuery({
+        queryKey: ['categories'],
+        queryFn: async () => {
+            const response = await api.get('/categories');
+            return extractListPayload<{ id: string; name: string }>(response);
+        },
+        staleTime: 10 * 60_000,
+    });
+    const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
 
-            if (examsResult.truncated) {
+    const examsQuery = useQuery({
+        queryKey: ['exams', 'manage', user?.id],
+        enabled: Boolean(user),
+        queryFn: async () => {
+            const result = await fetchAllPages<ManagedExamApi>((page, limit) =>
+                api.get('/exams/managed', { params: { page, limit } }),
+            );
+            if (result.truncated) {
                 toast.warning('This exam library is unusually large — some exams may not be shown.');
             }
-        } catch (error) {
-            console.error('Failed to fetch managed exams', error);
-            setLoadError('Could not load exams');
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        void Promise.resolve().then(() => fetchManagedExams());
-    }, [fetchManagedExams]);
-
-    const fetchCategories = useCallback(() => {
-        api.get('/categories')
-            .then((response) => setCategories(extractListPayload<{ id: string; name: string }>(response)))
-            .catch(() => {});
-    }, []);
-
-    useEffect(() => {
-        fetchCategories();
-    }, [fetchCategories]);
+            return result.items;
+        },
+    });
+    const exams = useMemo(
+        () => (examsQuery.data ?? []).map((exam) => mapExam(exam, trackOptions)),
+        [examsQuery.data, trackOptions],
+    );
+    const loading = examsQuery.isLoading;
+    const loadError = examsQuery.isError ? 'Could not load exams' : null;
 
     const categoryOptions = useMemo(
         () =>
@@ -454,7 +451,11 @@ const ManageExamsPage: React.FC = () => {
         setExamToDelete(null);
         try {
             await api.delete(`/exams/${target.id}`);
-            setExams((prev) => prev.filter((exam) => exam.id !== target.id));
+            queryClient.setQueryData<ManagedExamApi[]>(['exams', 'manage', user?.id], (prev) =>
+                (prev ?? []).filter((exam) => exam.id !== target.id),
+            );
+            void queryClient.invalidateQueries({ queryKey: ['exams'] });
+            void queryClient.invalidateQueries({ queryKey: ['calendar'] });
             toast.success('Exam deleted successfully.');
         } catch (error) {
             console.error('Failed to delete exam', error);
@@ -469,9 +470,13 @@ const ManageExamsPage: React.FC = () => {
         setActionExamId(exam.id);
         try {
             await api.put(`/exams/${exam.id}`, { status: STATUS_TO_API[next] });
-            setExams((prev) =>
-                prev.map((candidate) => (candidate.id === exam.id ? { ...candidate, status: next } : candidate)),
+            queryClient.setQueryData<ManagedExamApi[]>(['exams', 'manage', user?.id], (prev) =>
+                (prev ?? []).map((candidate) =>
+                    candidate.id === exam.id ? { ...candidate, status: STATUS_TO_API[next] } : candidate,
+                ),
             );
+            void queryClient.invalidateQueries({ queryKey: ['exams'] });
+            void queryClient.invalidateQueries({ queryKey: ['calendar'] });
             toast.success(`Exam moved to ${STATUS_LABEL[next].toLowerCase()}.`);
         } catch (error) {
             console.error('Failed to update exam status', error);
@@ -527,18 +532,9 @@ const ManageExamsPage: React.FC = () => {
 
             const createResponse = await api.post('/exams', payload);
             const created = createResponse.data?.data as ManagedExamApi;
-            const nextExam = mapExam(created, trackOptions);
-
-            setExams((prev) => [
-                {
-                    ...nextExam,
-                    status: 'draft',
-                    questionCount: created.totalItems || payload.questions.length,
-                    duration: created.timeLimit || payload.timeLimit,
-                    authorId: created.creator?.id || user?.id || '',
-                },
-                ...prev,
-            ]);
+            queryClient.setQueryData<ManagedExamApi[]>(['exams', 'manage', user?.id], (prev) => [created, ...(prev ?? [])]);
+            void queryClient.invalidateQueries({ queryKey: ['exams'] });
+            void queryClient.invalidateQueries({ queryKey: ['calendar'] });
             toast.success('Exam duplicated as draft.');
         } catch (error) {
             console.error('Failed to duplicate exam', error);
@@ -546,12 +542,13 @@ const ManageExamsPage: React.FC = () => {
         } finally {
             setActionExamId(null);
         }
-    }, [trackOptions, user?.id]);
+    }, [user?.id]);
 
     const handleExportToStudyMaterial = useCallback(async (examId: string) => {
         setActionExamId(examId);
         try {
             const response = await api.post(`/exams/${examId}/export-to-deck`);
+            void queryClient.invalidateQueries({ queryKey: ['decks'] });
             const deck = response.data?.data as { title?: string } | undefined;
             toast.success(
                 deck?.title
@@ -874,7 +871,7 @@ const ManageExamsPage: React.FC = () => {
                     caption="Mock exams you manage"
                     state={tableState}
                     error={loadError}
-                    onRetry={() => void fetchManagedExams()}
+                    onRetry={() => void examsQuery.refetch()}
                     filtersActive={chips.length > 0 || ownershipFilter !== 'all'}
                     onClearFilters={clearAllFilters}
                     emptyTitle="No exams yet"
@@ -891,7 +888,7 @@ const ManageExamsPage: React.FC = () => {
                     caption="Mock exams you manage"
                     state={tableState}
                     error={loadError}
-                    onRetry={() => void fetchManagedExams()}
+                    onRetry={() => void examsQuery.refetch()}
                     filtersActive={chips.length > 0 || ownershipFilter !== 'all'}
                     onClearFilters={clearAllFilters}
                     emptyTitle="No exams yet"

@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { MoreHorizontal, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { formatShortDate } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -99,9 +101,6 @@ const getApiErrorMessage = (error: unknown): string => {
 const thirtyDaysAgoMs = () => Date.now() - (1000 * 60 * 60 * 24 * 30);
 
 const CampusesPage: React.FC = () => {
-    const [campuses, setCampuses] = useState<CampusItem[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [codeFilters, setCodeFilters] = useState<Array<'WITH_CODE' | 'NO_CODE'>>([]);
     const [activityFilters, setActivityFilters] = useState<Array<'UPDATED_30_DAYS' | 'OLDER'>>([]);
@@ -115,31 +114,45 @@ const CampusesPage: React.FC = () => {
     const [deleteTarget, setDeleteTarget] = useState<CampusItem | null>(null);
 
     const [membersOpen, setMembersOpen] = useState(false);
-    const [membersLoading, setMembersLoading] = useState(false);
     const [memberSearch, setMemberSearch] = useState('');
-    const [campusMembers, setCampusMembers] = useState<MemberItem[]>([]);
 
-    const fetchCampuses = useCallback(async () => {
-        setLoading(true);
-        setErrorMessage(null);
-        try {
+    const campusesQuery = useQuery({
+        queryKey: ['campuses'],
+        queryFn: async () => {
             const response = await api.get('/campuses');
             const rows = (response.data?.data || []) as CampusApiItem[];
-            setCampuses(rows.map(normalizeCampus));
-        } catch (error) {
-            setErrorMessage(getApiErrorMessage(error) || 'Failed to load campuses.');
-            setCampuses([]);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+            return rows.map(normalizeCampus);
+        },
+        staleTime: 10 * 60_000,
+    });
+    const campuses = campusesQuery.data ?? [];
+    const loading = campusesQuery.isLoading;
+    const errorMessage = campusesQuery.isError
+        ? (getApiErrorMessage(campusesQuery.error) || 'Failed to load campuses.')
+        : null;
 
-    useEffect(() => {
-        const load = () => {
-            void fetchCampuses();
-        };
-        load();
-    }, [fetchCampuses]);
+    const membersQuery = useQuery({
+        queryKey: ['users', 'campus', selectedCampus?.id],
+        enabled: membersOpen && Boolean(selectedCampus?.id),
+        staleTime: 60_000,
+        queryFn: async () => {
+            const allMembers: MemberItem[] = [];
+            let page = 1;
+            let totalPages = 1;
+            do {
+                const response = await api.get<UserListResponse>('/users', {
+                    params: { page, limit: 200, campusId: selectedCampus!.id },
+                });
+                const rows = (response.data?.data || []).filter((user) => user.role === 'REVIEWER' || user.role === 'REVIEWEE');
+                allMembers.push(...rows);
+                totalPages = response.data?.meta?.totalPages || 1;
+                page += 1;
+            } while (page <= totalPages);
+            return allMembers;
+        },
+    });
+    const campusMembers = membersQuery.data ?? [];
+    const membersLoading = membersQuery.isLoading;
 
     const filteredCampuses = useMemo(() => {
         const normalizedSearch = search.trim().toLowerCase();
@@ -229,7 +242,7 @@ const CampusesPage: React.FC = () => {
             setIsFormOpen(false);
             setSelectedCampus(null);
             setFormState(defaultFormState);
-            await fetchCampuses();
+            await queryClient.invalidateQueries({ queryKey: ['campuses'] });
         } catch (error) {
             setFormError(getApiErrorMessage(error) || 'Failed to save campus.');
         } finally {
@@ -245,41 +258,20 @@ const CampusesPage: React.FC = () => {
             await api.delete(`/campuses/${target.id}`);
             if (selectedCampus?.id === target.id) {
                 setSelectedCampus(null);
-                setCampusMembers([]);
                 setMembersOpen(false);
             }
             toast.success('Campus deleted successfully.');
-            await fetchCampuses();
+            await queryClient.invalidateQueries({ queryKey: ['campuses'] });
+            void queryClient.invalidateQueries({ queryKey: ['users'] });
         } catch (error) {
             toast.error(getApiErrorMessage(error) || 'Failed to delete campus.');
         }
     };
 
-    const fetchMembersForCampus = async (campus: CampusItem) => {
+    const fetchMembersForCampus = (campus: CampusItem) => {
         setSelectedCampus(campus);
         setMembersOpen(true);
         setMemberSearch('');
-        setMembersLoading(true);
-        try {
-            const allMembers: MemberItem[] = [];
-            let page = 1;
-            let totalPages = 1;
-            do {
-                const response = await api.get<UserListResponse>('/users', {
-                    params: { page, limit: 200, campusId: campus.id },
-                });
-                const rows = (response.data?.data || []).filter((user) => user.role === 'REVIEWER' || user.role === 'REVIEWEE');
-                allMembers.push(...rows);
-                totalPages = response.data?.meta?.totalPages || 1;
-                page += 1;
-            } while (page <= totalPages);
-            setCampusMembers(allMembers);
-        } catch (error) {
-            setCampusMembers([]);
-            toast.error(getApiErrorMessage(error) || 'Failed to load users for this campus.');
-        } finally {
-            setMembersLoading(false);
-        }
     };
 
     const columns = useMemo<ResourceColumn<CampusItem>[]>(
@@ -401,7 +393,7 @@ const CampusesPage: React.FC = () => {
                 caption="Campuses used in reviewer and reviewee profiles"
                 state={tableState}
                 error={errorMessage}
-                onRetry={() => void fetchCampuses()}
+                onRetry={() => void campusesQuery.refetch()}
                 emptyTitle="No campuses yet"
                 emptyDescription="Create your first campus to start assigning users."
                 emptyAction={createAction}
@@ -476,6 +468,10 @@ const CampusesPage: React.FC = () => {
                         {membersLoading ? (
                             <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
                                 Loading campus users…
+                            </div>
+                        ) : membersQuery.isError ? (
+                            <div className="rounded-md border border-rose-100 bg-rose-50 px-4 py-10 text-center text-sm text-rose-600">
+                                {getApiErrorMessage(membersQuery.error) || 'Failed to load users for this campus.'}
                             </div>
                         ) : filteredMembers.length === 0 ? (
                             <div className="rounded-md border border-dashed border-gray-200 px-4 py-10 text-center text-sm text-gray-500">

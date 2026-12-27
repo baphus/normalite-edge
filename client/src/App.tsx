@@ -1,4 +1,6 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useParams, useLocation } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './contexts/AuthContext';
 import { NotificationProvider } from './contexts/NotificationContext';
 import { StreakProvider } from './contexts/StreakContext';
@@ -8,49 +10,52 @@ import ProtectedRoute from './routes/ProtectedRoute';
 import RoleRoute from './routes/RoleRoute';
 import DashboardLayout from './components/layout/DashboardLayout';
 import { Toaster } from './components/ui/sonner';
+import RouteFallback from './components/RouteFallback';
+import { queryClient } from './lib/queryClient';
 
-// Pages
-import LoginPage from './pages/auth/LoginPage';
-import RegisterPage from './pages/auth/RegisterPage';
-import AuthCallbackPage from './pages/auth/AuthCallbackPage';
-import CompleteProfilePage from './pages/auth/CompleteProfilePage';
-import SetPasswordPage from './pages/auth/SetPasswordPage';
-
-import DashboardPage from './pages/DashboardPage';
-import ExamsPage from './pages/ExamsPage';
-import TakeExamPage from './pages/TakeExamPage';
-import ExamResultPage from './pages/ExamResultPage';
-import ManageExamsPage from './pages/ManageExamsPage';
-import StudyHubPage from './pages/StudyHubPage';
-import StudySessionPage from './pages/StudySessionPage';
-import { ErrorBoundary } from './pages/StudySessionPageError';
-import UserManagementPage from './pages/UserManagementPage';
-import ManageMaterialsPage from './pages/ManageMaterialsPage';
-import MaterialViewPage from './pages/MaterialViewPage';
-import RevieweeMaterialViewPage from './pages/RevieweeMaterialViewPage';
-import NotificationsPage from './pages/NotificationsPage';
-import SettingsPage from './pages/SettingsPage';
-import ProfilePage from './pages/ProfilePage';
-import StudentProfileViewPage from './pages/StudentProfileViewPage';
-import VideoConferencePage from './pages/VideoConferencePage';
-import DeckEditorPage from './pages/StudyMaterialEditorPage';
-import LogsPage from './pages/LogsPage';
-import CreateExamPage from './pages/CreateExamPage';
-import ManageExamViewPage from './pages/ManageExamViewPage';
-import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
-import StudentManagementPage from './pages/StudentManagementPage';
-import ProgramsPage from './pages/ProgramsPage';
-import CampusesPage from './pages/CampusesPage';
-import ManageCategoriesPage from './pages/ManageCategoriesPage';
-import OnboardingPage from './pages/OnboardingPage';
-
+// Landing stays in the initial bundle for LCP; every other page is split into
+// its own chunk and fetched on navigation.
 import LandingPage from './pages/LandingPage';
-import AboutPage from './pages/AboutPage';
-import FaqPage from './pages/FaqPage';
-import ContactPage from './pages/ContactPage';
-import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
-import TermsPage from './pages/TermsPage';
-import CalendarPage from './pages/CalendarPage';
+import { ErrorBoundary } from './pages/StudySessionPageError';
+
+const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
+const AuthCallbackPage = lazy(() => import('./pages/auth/AuthCallbackPage'));
+const CompleteProfilePage = lazy(() => import('./pages/auth/CompleteProfilePage'));
+const SetPasswordPage = lazy(() => import('./pages/auth/SetPasswordPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const ExamsPage = lazy(() => import('./pages/ExamsPage'));
+const TakeExamPage = lazy(() => import('./pages/TakeExamPage'));
+const ExamResultPage = lazy(() => import('./pages/ExamResultPage'));
+const ManageExamsPage = lazy(() => import('./pages/ManageExamsPage'));
+const StudyHubPage = lazy(() => import('./pages/StudyHubPage'));
+const StudySessionPage = lazy(() => import('./pages/StudySessionPage'));
+const UserManagementPage = lazy(() => import('./pages/UserManagementPage'));
+const ManageMaterialsPage = lazy(() => import('./pages/ManageMaterialsPage'));
+const MaterialViewPage = lazy(() => import('./pages/MaterialViewPage'));
+const RevieweeMaterialViewPage = lazy(() => import('./pages/RevieweeMaterialViewPage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const StudentProfileViewPage = lazy(() => import('./pages/StudentProfileViewPage'));
+const VideoConferencePage = lazy(() => import('./pages/VideoConferencePage'));
+const DeckEditorPage = lazy(() => import('./pages/StudyMaterialEditorPage'));
+const LogsPage = lazy(() => import('./pages/LogsPage'));
+const CreateExamPage = lazy(() => import('./pages/CreateExamPage'));
+const ManageExamViewPage = lazy(() => import('./pages/ManageExamViewPage'));
+const StudentManagementPage = lazy(() => import('./pages/StudentManagementPage'));
+const ProgramsPage = lazy(() => import('./pages/ProgramsPage'));
+const CampusesPage = lazy(() => import('./pages/CampusesPage'));
+const ManageCategoriesPage = lazy(() => import('./pages/ManageCategoriesPage'));
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const FaqPage = lazy(() => import('./pages/FaqPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 
 function LegacyManageExamAnalyticsRedirect() {
   const { id } = useParams<{ id: string }>();
@@ -75,10 +80,12 @@ function ExamReviewRedirect() {
 
 function App() {
   return (
+    <QueryClientProvider client={queryClient}>
     <Router>
       <AuthProvider>
         <NotificationProvider>
           <MotionProvider>
+            <Suspense fallback={<RouteFallback />}>
             <Routes>
             {/* Public Routes */}
             <Route path="/" element={<LandingPage />} />
@@ -168,12 +175,14 @@ function App() {
             {/* Redirects */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+            </Suspense>
           </MotionProvider>
           <InstallBanner />
         </NotificationProvider>
       </AuthProvider>
       <Toaster />
     </Router>
+    </QueryClientProvider>
   );
 }
 

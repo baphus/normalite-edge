@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { FileJson, FileUp, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { isAxiosError } from 'axios';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { uploadQuestionImageFromEvent } from '@/lib/questionImage';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -108,6 +110,7 @@ const EDITABLE_STATUS_OPTIONS: Array<{ value: EditableExamStatus; label: string 
     { value: 'ARCHIVED', label: 'Archived' },
 ];
 
+const EMPTY_TRACKS: TrackOption[] = [];
 const DEFAULT_SECTION_TITLE = 'Main section';
 const NEW_SECTION_OPTION = '__NEW_SECTION_OPTION__';
 const PRESET_DURATIONS = [30, 60, 90, 120, 180, 240];
@@ -143,8 +146,19 @@ const CreateExamPage: React.FC = () => {
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState<string | null>(null);
     const [selectedPrograms, setSelectedPrograms] = useState<string[]>([]);
-    const [tracks, setTracks] = useState<TrackOption[]>([]);
-    const [programs, setPrograms] = useState<string[]>(['All Programs']);
+    const tracksQuery = useQuery({
+        queryKey: ['tracks'],
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const response = await api.get('/tracks');
+            return (response.data?.data || []) as TrackOption[];
+        },
+    });
+    const tracks = tracksQuery.data ?? EMPTY_TRACKS;
+    const programs = useMemo(
+        () => ['All Programs', ...tracks.map((track) => track.name)],
+        [tracks],
+    );
 
     // Sections
     const [sections, setSections] = useState<string[]>([DEFAULT_SECTION_TITLE]);
@@ -214,16 +228,6 @@ const CreateExamPage: React.FC = () => {
     }
 
     // ── Data loading ─────────────────────────────────────────────────────────
-    useEffect(() => {
-        api.get('/tracks')
-            .then((response) => {
-                const items = (response.data?.data || []) as TrackOption[];
-                setTracks(items);
-                setPrograms(['All Programs', ...items.map((track) => track.name)]);
-            })
-            .catch((error) => console.error('Failed to load tracks', error));
-    }, []);
-
     useEffect(() => {
         if (!isEditing || !id) return;
 
@@ -691,6 +695,8 @@ const CreateExamPage: React.FC = () => {
                 await api.post('/exams', payload);
                 toast.success(publish ? 'Exam published successfully.' : 'Exam saved as draft.');
             }
+            void queryClient.invalidateQueries({ queryKey: ['exams'] });
+            void queryClient.invalidateQueries({ queryKey: ['calendar'] });
             setSavedSnapshot(snapshot);
             navigate('/manage-exams');
         } catch (error: unknown) {

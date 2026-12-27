@@ -8,6 +8,7 @@ import { notificationService } from './notification.service';
 import { supabaseAdmin } from '../config/supabase';
 import { env, isInternalEmail, INTERNAL_EMAIL_DOMAIN } from '../config/env';
 import { resolveActiveTrack } from '../utils/userProfile';
+import { invalidateAuthUser } from './authUserCache';
 
 /** Where an invite or recovery link drops the user once Supabase verifies it. */
 const SET_PASSWORD_REDIRECT = `${env.CLIENT_URL}/set-password`;
@@ -325,6 +326,7 @@ export class UserService {
                 id: true, email: true, firstName: true, lastName: true, role: true, status: true,
             },
         });
+        invalidateAuthUser(userId);
 
         if (normalizedStatus === 'ACTIVE' || normalizedStatus === 'DISABLED') {
             const isApproved = normalizedStatus === 'ACTIVE';
@@ -356,13 +358,15 @@ export class UserService {
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user) throw ApiError.notFound('User not found');
 
-        return prisma.user.update({
+        const updated = await prisma.user.update({
             where: { id: userId },
             data: { role },
             select: {
                 id: true, email: true, firstName: true, lastName: true, role: true, status: true,
             },
         });
+        invalidateAuthUser(userId);
+        return updated;
     }
 
     /**
@@ -401,6 +405,7 @@ export class UserService {
             await tx.auditLog.deleteMany({ where: { actorId: userId } });
             await tx.user.delete({ where: { id: userId } });
         });
+        invalidateAuthUser(userId);
 
         // Remove the Supabase identity too, otherwise the person could still
         // authenticate and would land in the "no profile" state instead of

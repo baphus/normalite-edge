@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
     ArrowLeft,
@@ -119,6 +120,8 @@ interface AttemptReview {
     answers?: Record<string, string | undefined>;
 }
 
+const EMPTY_ATTEMPTS: AttemptListItem[] = [];
+
 const asNumber = (value: unknown) => {
     const numericValue = Number(value);
     return Number.isFinite(numericValue) ? numericValue : 0;
@@ -155,14 +158,38 @@ const ExamPerformancePage: React.FC = () => {
     const navigate = useNavigate();
     const { id } = useParams<{ id: string }>();
 
-    const [loading, setLoading] = useState(true);
-    const [refreshing, setRefreshing] = useState(false);
-    const [loadError, setLoadError] = useState('');
+    const analyticsQuery = useQuery({
+        queryKey: ['exams', 'performance', id],
+        enabled: Boolean(id),
+        queryFn: async () => {
+            const [examResponse, reportResponse, attemptsResponse] = await Promise.all([
+                api.get(`/exams/${id}`),
+                api.get('/reports/exam-performance', { params: { examId: id } }),
+                api.get('/attempts', { params: { examId: id, page: 1, limit: 200 } }),
+            ]);
+            const reportData = reportResponse.data?.data;
+            return {
+                exam: (examResponse.data?.data || null) as ExamDetails | null,
+                reportItem: ((reportData?.items || [])[0] || null) as ReportItem | null,
+                reportSummary: (reportData?.summary || null) as ReportSummary | null,
+                attempts: (attemptsResponse.data?.data || []) as AttemptListItem[],
+            };
+        },
+        placeholderData: (previous) => previous,
+    });
 
-    const [exam, setExam] = useState<ExamDetails | null>(null);
-    const [reportItem, setReportItem] = useState<ReportItem | null>(null);
-    const [reportSummary, setReportSummary] = useState<ReportSummary | null>(null);
-    const [attempts, setAttempts] = useState<AttemptListItem[]>([]);
+    const loading = Boolean(id) && analyticsQuery.isLoading;
+    const refreshing = analyticsQuery.isFetching && !analyticsQuery.isLoading;
+    const loadError = !id
+        ? 'Missing exam ID.'
+        : analyticsQuery.isError
+            ? 'Unable to load analytics data at the moment.'
+            : '';
+    const data = analyticsQuery.isError ? null : analyticsQuery.data;
+    const exam = data?.exam ?? null;
+    const reportItem = data?.reportItem ?? null;
+    const reportSummary = data?.reportSummary ?? null;
+    const attempts = data?.attempts ?? EMPTY_ATTEMPTS;
 
     const [search, setSearch] = useState('');
 
@@ -197,63 +224,6 @@ const ExamPerformancePage: React.FC = () => {
             return name.includes(keyword) || email.includes(keyword);
         });
     }, [attempts, search]);
-
-    const loadData = (asRefresh = false) => {
-        if (!id) {
-            Promise.resolve().then(() => {
-                setLoadError('Missing exam ID.');
-                setLoading(false);
-            });
-            return;
-        }
-
-        // All state updates run in promise callbacks so the effect that kicks
-        // off the load performs no synchronous setState calls.
-        Promise.resolve()
-            .then(() => {
-                if (asRefresh) {
-                    setRefreshing(true);
-                } else {
-                    setLoading(true);
-                }
-
-                setLoadError('');
-
-                return Promise.all([
-                    api.get(`/exams/${id}`),
-                    api.get('/reports/exam-performance', { params: { examId: id } }),
-                    api.get('/attempts', { params: { examId: id, page: 1, limit: 200 } }),
-                ]);
-            })
-            .then(([examResponse, reportResponse, attemptsResponse]) => {
-                const fetchedExam = (examResponse.data?.data || null) as ExamDetails | null;
-                const reportItems = (reportResponse.data?.data?.items || []) as ReportItem[];
-                const summary = (reportResponse.data?.data?.summary || null) as ReportSummary | null;
-                const fetchedAttempts = (attemptsResponse.data?.data || []) as AttemptListItem[];
-
-                setExam(fetchedExam);
-                setReportItem(reportItems[0] || null);
-                setReportSummary(summary);
-                setAttempts(fetchedAttempts);
-            })
-            .catch((error) => {
-                console.error('Failed to load exam analytics', error);
-                setLoadError('Unable to load analytics data at the moment.');
-                setExam(null);
-                setReportItem(null);
-                setReportSummary(null);
-                setAttempts([]);
-            })
-            .finally(() => {
-                setLoading(false);
-                setRefreshing(false);
-            });
-    };
-
-    useEffect(() => {
-        loadData();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [id]);
 
     const downloadBlob = (blob: Blob, filename: string) => {
         const fileUrl = window.URL.createObjectURL(blob);
@@ -415,7 +385,7 @@ const ExamPerformancePage: React.FC = () => {
                     </DropdownMenu>
                     <Button
                         className="h-8 rounded-md text-xs font-semibold bg-primary hover:bg-primary/95 text-white gap-1.5"
-                        onClick={() => loadData(true)}
+                        onClick={() => void analyticsQuery.refetch()}
                         disabled={refreshing}
                     >
                         <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh
@@ -427,7 +397,7 @@ const ExamPerformancePage: React.FC = () => {
                 <Card className="rounded-lg border-red-100 bg-red-50/40">
                     <CardContent className="p-4 text-xs font-semibold text-red-700 flex items-center justify-between gap-4">
                         <span>{loadError}</span>
-                        <Button variant="outline" size="sm" onClick={() => loadData(true)} className="h-7 text-xs border-red-200 text-red-700 hover:bg-red-50">
+                        <Button variant="outline" size="sm" onClick={() => void analyticsQuery.refetch()} className="h-7 text-xs border-red-200 text-red-700 hover:bg-red-50">
                             Retry
                         </Button>
                     </CardContent>

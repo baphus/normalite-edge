@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -57,8 +58,26 @@ const ProfileForm: React.FC<{
 
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
-    const [tracks, setTracks] = useState<Option[]>([]);
-    const [campuses, setCampuses] = useState<Option[]>([]);
+    const tracksQuery = useQuery({
+        queryKey: ['tracks'],
+        enabled: fields.track,
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const res = await api.get('/tracks');
+            return (res.data?.data || []) as Option[];
+        },
+    });
+    const campusesQuery = useQuery({
+        queryKey: ['campuses'],
+        enabled: fields.campus,
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const res = await api.get('/campuses');
+            return (res.data?.data || []) as Option[];
+        },
+    });
+    const tracks = tracksQuery.data ?? [];
+    const campuses = campusesQuery.data ?? [];
     /**
      * Only ever set by the crop-and-upload flow — this is the picture the user
      * actively chose, and the only one we send back.
@@ -93,20 +112,12 @@ const ProfileForm: React.FC<{
     }, [suggestedFirstName, suggestedLastName, setValue]);
 
     useEffect(() => {
-        if (!fields.track) return;
-
-        api.get('/tracks')
-            .then((res) => setTracks(res.data?.data || []))
-            .catch(() => setError('Unable to load program tracks. Please refresh and try again.'));
-    }, [fields.track]);
+        if (tracksQuery.isError) setError('Unable to load program tracks. Please refresh and try again.');
+    }, [tracksQuery.isError]);
 
     useEffect(() => {
-        if (!fields.campus) return;
-
-        api.get('/campuses')
-            .then((res) => setCampuses(res.data?.data || []))
-            .catch(() => setError('Unable to load campuses. Please refresh and try again.'));
-    }, [fields.campus]);
+        if (campusesQuery.isError) setError('Unable to load campuses. Please refresh and try again.');
+    }, [campusesQuery.isError]);
 
     const handleProfilePictureSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];

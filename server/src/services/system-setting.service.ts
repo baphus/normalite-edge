@@ -1,9 +1,23 @@
 import prisma from '../config/db';
+import { TtlCache } from '../utils/ttlCache';
 
 const SETTINGS_ROW_ID = 1;
+const SETTINGS_TTL_MS = 30_000;
+
+interface SystemSettings {
+    enforceExamSingleTab: boolean;
+    tabSwitchGraceSeconds: number;
+    updatedAt: Date;
+}
+
+const settingsCache = new TtlCache<SystemSettings>();
 
 export class SystemSettingService {
-    async getSettings() {
+    async getSettings(): Promise<SystemSettings> {
+        return settingsCache.getOrSet('global', SETTINGS_TTL_MS, () => this.loadSettings());
+    }
+
+    private async loadSettings(): Promise<SystemSettings> {
         const rows = await prisma.$queryRaw<Array<{
             enforce_exam_single_tab: boolean;
             tab_switch_grace_seconds: number;
@@ -61,12 +75,13 @@ export class SystemSettingService {
         `;
 
         const row = rows[0];
-
-        return {
+        const settings = {
             enforceExamSingleTab: Boolean(row?.enforce_exam_single_tab),
             tabSwitchGraceSeconds: Math.max(1, Math.min(30, Math.round(Number(row?.tab_switch_grace_seconds || 5)))),
             updatedAt: row?.updated_at || new Date(),
         };
+        settingsCache.set('global', settings, SETTINGS_TTL_MS);
+        return settings;
     }
 }
 

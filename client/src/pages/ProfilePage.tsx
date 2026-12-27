@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
     BarChart3,
@@ -220,21 +221,87 @@ const ProfilePage: React.FC = () => {
     const [section, setSection] = useState('');
     const [studentId, setStudentId] = useState('');
     const [contactNumber, setContactNumber] = useState('');
-    const [tracks, setTracks] = useState<Array<{ id: string; name: string }>>([]);
-    const [campuses, setCampuses] = useState<Array<{ id: string; name: string }>>([]);
-    const [tracksLoading, setTracksLoading] = useState(false);
-    const [campusesLoading, setCampusesLoading] = useState(false);
     const [isSavingProfile, setIsSavingProfile] = useState(false);
     const [isUploadingPicture, setIsUploadingPicture] = useState(false);
-    const [performance, setPerformance] = useState<ProfilePerformanceStats | null>(null);
-    const [isPerformanceLoading, setIsPerformanceLoading] = useState(false);
-    const [performanceError, setPerformanceError] = useState('');
     const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
     const [showCropDialog, setShowCropDialog] = useState(false);
 
     const isReviewee = user?.role === 'REVIEWEE';
     const isReviewer = user?.role === 'REVIEWER';
     const canEditCampus = isReviewee || isReviewer;
+
+    const campusesQuery = useQuery({
+        queryKey: ['campuses'],
+        enabled: canEditCampus,
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const response = await api.get('/campuses');
+            return (response.data?.data || []) as Array<{ id: string; name: string }>;
+        },
+    });
+    const tracksQuery = useQuery({
+        queryKey: ['tracks'],
+        enabled: isReviewee,
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const response = await api.get('/tracks');
+            return (response.data?.data || []) as Array<{ id: string; name: string }>;
+        },
+    });
+    const performanceQuery = useQuery({
+        queryKey: ['users', 'profile-performance', user?.id],
+        enabled: isReviewee && Boolean(user?.id),
+        queryFn: async () => {
+            try {
+                const response = await api.get('/dashboard/profile-performance');
+                return (response.data?.data || null) as ProfilePerformanceStats | null;
+            } catch (error) {
+                console.error('Failed to fetch profile performance', error);
+            }
+
+            const attemptsResponse = await api.get('/attempts', {
+                params: { page: 1, limit: 200 },
+            });
+            const attempts = (attemptsResponse.data?.data || []) as Array<{ id: string; status: string }>;
+            const submittedAttemptIds = attempts
+                .filter((attempt) => attempt.status === 'SUBMITTED')
+                .map((attempt) => attempt.id)
+                .slice(0, 60);
+
+            if (submittedAttemptIds.length === 0) {
+                return buildPerformanceFromAttemptResults([]);
+            }
+
+            const resultResponses = await Promise.allSettled(
+                submittedAttemptIds.map((attemptId) => api.get(`/attempts/${attemptId}/result`))
+            );
+            const validResults = resultResponses
+                .filter(
+                    (result): result is PromiseFulfilledResult<AxiosResponse<AttemptResultResponse>> =>
+                        result.status === 'fulfilled',
+                )
+                .map((result) => result.value?.data?.data as AttemptResultPayload)
+                .filter(Boolean);
+
+            return buildPerformanceFromAttemptResults(validResults);
+        },
+    });
+
+    const campuses = campusesQuery.data ?? [];
+    const tracks = tracksQuery.data ?? [];
+    const campusesLoading = campusesQuery.isLoading;
+    const tracksLoading = tracksQuery.isLoading;
+    const performance = isReviewee ? (performanceQuery.data ?? null) : null;
+    const isPerformanceLoading = isReviewee && performanceQuery.isLoading;
+    const performanceError = isReviewee && performanceQuery.isError ? 'Unable to load exam analytics right now.' : '';
+
+    useEffect(() => {
+        if (campusesQuery.isError) toast.error('Unable to load campuses. Please refresh and try again.');
+    }, [campusesQuery.isError]);
+
+    useEffect(() => {
+        if (tracksQuery.isError) toast.error('Unable to load program tracks. Please refresh and try again.');
+    }, [tracksQuery.isError]);
 
     useEffect(() => {
         const resolvedFirstName = user?.firstName?.trim() || user?.name?.trim().split(/\s+/).filter(Boolean)[0] || '';
@@ -255,100 +322,6 @@ const ProfilePage: React.FC = () => {
             setContactNumber(user?.contactNumber || '');
         });
     }, [user]);
-
-    useEffect(() => {
-        if (!canEditCampus) return;
-
-        const fetchCampuses = async () => {
-            try {
-                setCampusesLoading(true);
-                const response = await api.get('/campuses');
-                setCampuses(response.data?.data || []);
-            } catch (error) {
-                console.error('Failed to load campuses', error);
-                toast.error('Unable to load campuses. Please refresh and try again.');
-            } finally {
-                setCampusesLoading(false);
-            }
-        };
-
-        void fetchCampuses();
-    }, [canEditCampus]);
-
-    useEffect(() => {
-        if (!isReviewee) return;
-
-        const fetchTracks = async () => {
-            try {
-                setTracksLoading(true);
-                const response = await api.get('/tracks');
-                setTracks(response.data?.data || []);
-            } catch (error) {
-                console.error('Failed to load tracks', error);
-                toast.error('Unable to load program tracks. Please refresh and try again.');
-            } finally {
-                setTracksLoading(false);
-            }
-        };
-
-        void fetchTracks();
-    }, [isReviewee]);
-
-    useEffect(() => {
-        if (!isReviewee) return;
-
-        const fetchProfilePerformance = async () => {
-            try {
-                setIsPerformanceLoading(true);
-                setPerformanceError('');
-                const response = await api.get('/dashboard/profile-performance');
-                setPerformance(response.data?.data || null);
-            } catch (error) {
-                console.error('Failed to fetch profile performance', error);
-                try {
-                    const attemptsResponse = await api.get('/attempts', {
-                        params: {
-                            page: 1,
-                            limit: 200,
-                        },
-                    });
-
-                    const attempts = (attemptsResponse.data?.data || []) as Array<{ id: string; status: string }>;
-                    const submittedAttemptIds = attempts
-                        .filter((attempt) => attempt.status === 'SUBMITTED')
-                        .map((attempt) => attempt.id)
-                        .slice(0, 60);
-
-                    if (submittedAttemptIds.length === 0) {
-                        setPerformance(buildPerformanceFromAttemptResults([]));
-                        return;
-                    }
-
-                    const resultResponses = await Promise.allSettled(
-                        submittedAttemptIds.map((attemptId) => api.get(`/attempts/${attemptId}/result`))
-                    );
-
-                    const validResults = resultResponses
-                        .filter(
-                            (result): result is PromiseFulfilledResult<AxiosResponse<AttemptResultResponse>> =>
-                                result.status === 'fulfilled',
-                        )
-                        .map((result) => result.value?.data?.data as AttemptResultPayload)
-                        .filter(Boolean);
-
-                    setPerformance(buildPerformanceFromAttemptResults(validResults));
-                } catch (fallbackError) {
-                    console.error('Failed to build profile performance from fallback endpoints', fallbackError);
-                    setPerformance(null);
-                    setPerformanceError('Unable to load exam analytics right now.');
-                }
-            } finally {
-                setIsPerformanceLoading(false);
-            }
-        };
-
-        void fetchProfilePerformance();
-    }, [isReviewee]);
 
     const displayName = formatUserDisplayName({
         name: user?.name,

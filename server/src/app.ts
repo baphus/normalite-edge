@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -58,6 +59,18 @@ const authLimiter = slidingWindowLimiter({
 
 // ─── Middleware ─────────────────────────────────────────
 app.use(cors(corsOptions));
+
+// Compress JSON responses above 1 KB. SSE is skipped explicitly: buffering a
+// long-lived notification stream in a compression transform would delay events
+// until the buffer fills.
+app.use(compression({
+    threshold: 1024,
+    filter: (req, res) => {
+        if (req.path.includes('/notifications/stream')) return false;
+        if (String(res.getHeader('Content-Type') || '').includes('text/event-stream')) return false;
+        return compression.filter(req, res);
+    },
+}));
 
 // One body limit for everything, uploads included. A separate 5mb mount for
 // /api/v1/uploads used to sit here; it was dead (registered against the

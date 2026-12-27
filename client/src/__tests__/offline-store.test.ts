@@ -9,6 +9,8 @@ import {
     getDeckProgress,
     cacheDashboardStats,
     getCachedDashboardStats,
+    cacheExamSnapshot,
+    getExamSnapshot,
     clearOfflineDataForUser,
     type DeckCache,
     type DeckProgress,
@@ -115,5 +117,18 @@ describe('offline-store', () => {
         expect(cachedB?.stats.totalUsers).toBe(99);
 
         expect(await getCachedDashboardStats('user-never-cached')).toBeUndefined();
+    });
+
+    it('round-trips finished exam snapshots, isolates them per user and clears them', async () => {
+        await cacheExamSnapshot('user-a', 'result:att-1', { percentage: 85 });
+        await cacheExamSnapshot('user-a', 'attempts:exam-1', [{ id: 'att-1' }]);
+
+        expect(await getExamSnapshot('user-a', 'result:att-1')).toEqual({ percentage: 85 });
+        expect(await getExamSnapshot('user-a', 'attempts:exam-1')).toEqual([{ id: 'att-1' }]);
+        expect(await getExamSnapshot('user-b', 'result:att-1')).toBeUndefined();
+
+        await clearOfflineDataForUser('user-a');
+        expect(await getExamSnapshot('user-a', 'result:att-1')).toBeUndefined();
+        expect(await getExamSnapshot('user-a', 'attempts:exam-1')).toBeUndefined();
     });
 });

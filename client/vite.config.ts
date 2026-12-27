@@ -16,6 +16,26 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         // The production entry bundle is slightly larger than Workbox's 2 MiB default.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        // Report export libraries are only fetched when someone downloads a
+        // PDF/Excel file. Keeping them out of the install precache saves ~1.5 MB
+        // on every first visit; runtime caching picks them up after first use.
+        globIgnores: [
+          '**/exceljs.min-*.js',
+          '**/jspdf.es.min-*.js',
+          '**/html2canvas.esm-*.js',
+          '**/purify.es-*.js',
+          '**/index.es-*.js',
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/(?:exceljs\.min|jspdf\.es\.min|html2canvas\.esm|purify\.es|index\.es)-[^/]+\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'export-libs',
+              expiration: { maxEntries: 8, maxAgeSeconds: 30 * 24 * 60 * 60 },
+            },
+          },
+        ],
       },
       manifest: {
         name: 'Normalite EDGE',
@@ -50,6 +70,23 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './vitest.setup.ts',
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        // Keep the big, rarely-changing vendors in their own cacheable chunks
+        // instead of rehashing them with every app deploy. Deliberately no
+        // catch-all group: lazy-only libraries (recharts, exceljs, jsPDF)
+        // must stay in the lazy chunks that import them.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (/node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/.test(id)) return 'react-vendor';
+          if (/node_modules[\\/]@supabase[\\/]/.test(id)) return 'supabase-vendor';
+          if (/node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) return 'motion-vendor';
+          if (/node_modules[\\/]@tanstack[\\/]/.test(id)) return 'query-vendor';
+        },
+      },
+    },
   },
   resolve: {
     alias: {

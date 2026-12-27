@@ -9,6 +9,7 @@ import { isInternalEmail, INTERNAL_EMAIL_DOMAIN } from '../config/env';
 import { isGoogleIdentity, type SupabaseIdentity } from '../utils/supabaseJwt';
 import type { AppUser } from '../middleware/authenticate';
 import { resolveActiveCampus, resolveActiveTrack, splitName } from '../utils/userProfile';
+import { invalidateAuthUser } from './authUserCache';
 
 const USER_INCLUDE = {
     track: {
@@ -168,6 +169,7 @@ export class AuthService {
                 },
             include: USER_INCLUDE,
         });
+        invalidateAuthUser(identity.id);
 
         if (data.picture && existingById.profilePicture && existingById.profilePicture !== data.picture) {
             cloudinaryService.destroyByUrl(existingById.profilePicture);
@@ -247,6 +249,7 @@ export class AuthService {
             },
             include: USER_INCLUDE,
         });
+        invalidateAuthUser(identity.id);
 
         await auditService.log({
             actorId: user.id,
@@ -540,6 +543,7 @@ export class AuthService {
             where: { id: userId },
             data: { status: 'DISABLED' },
         });
+        invalidateAuthUser(userId);
 
         return true;
     }

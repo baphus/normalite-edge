@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Eye, UserPlus, Users } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -76,11 +77,6 @@ const initials = (name: string) => name
 const StudentManagementPage: React.FC = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const [attempts, setAttempts] = useState<AttemptItem[]>([]);
-    const [students, setStudents] = useState<StudentUserItem[]>([]);
-    const [tracks, setTracks] = useState<TrackItem[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [trackFilters, setTrackFilters] = useState<string[]>([]);
     const [campusFilters, setCampusFilters] = useState<string[]>([]);
@@ -89,11 +85,20 @@ const StudentManagementPage: React.FC = () => {
 
     const isAdmin = user?.role === 'ADMIN';
 
-    const fetchData = useCallback(async () => {
-        setLoading(true);
-        setErrorMessage(null);
-        try {
-            const [attemptResult, studentResult, trackResponse] = await Promise.all([
+    const tracksQuery = useQuery({
+        queryKey: ['tracks'],
+        queryFn: async () => {
+            const response = await api.get('/tracks');
+            return (response.data?.data || []) as TrackItem[];
+        },
+        staleTime: 10 * 60_000,
+    });
+
+    const studentsQuery = useQuery({
+        queryKey: ['students', 'manage', user?.id],
+        enabled: Boolean(user),
+        queryFn: async () => {
+            const [attemptResult, studentResult] = await Promise.all([
                 fetchAllPages<AttemptItem>((page, limit) => api.get('/attempts', { params: { page, limit } })),
                 fetchAllPages<StudentUserItem>((page, limit) => api.get('/users', {
                     params: { page, limit, role: 'REVIEWEE', status: 'ACTIVE' },
@@ -103,33 +108,24 @@ const StudentManagementPage: React.FC = () => {
                     }
                     throw error;
                 }),
-                api.get('/tracks').catch(() => ({ data: { data: [] as TrackItem[] } })),
             ]);
 
             if (attemptResult.truncated || studentResult.truncated) {
                 throw new Error('The student list is too large to load completely. Please try again.');
             }
 
-            setAttempts(attemptResult.items);
-            setStudents(studentResult.items);
-            setTracks((trackResponse.data?.data || []) as TrackItem[]);
-        } catch (error) {
-            setErrorMessage(
-                (isAxiosError<{ message?: string }>(error) && error.response?.data?.message)
-                || (error instanceof Error && error.message)
-                || 'Failed to load students. Please try again.',
-            );
-            setAttempts([]);
-            setStudents([]);
-            setTracks([]);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        void Promise.resolve().then(fetchData);
-    }, [fetchData]);
+            return { attempts: attemptResult.items, students: studentResult.items };
+        },
+    });
+    const attempts = useMemo(() => studentsQuery.data?.attempts ?? [], [studentsQuery.data]);
+    const students = useMemo(() => studentsQuery.data?.students ?? [], [studentsQuery.data]);
+    const tracks = useMemo(() => tracksQuery.data ?? [], [tracksQuery.data]);
+    const loading = studentsQuery.isLoading;
+    const errorMessage = studentsQuery.isError
+        ? (isAxiosError<{ message?: string }>(studentsQuery.error) && studentsQuery.error.response?.data?.message)
+            || (studentsQuery.error instanceof Error && studentsQuery.error.message)
+            || 'Failed to load students. Please try again.'
+        : null;
 
     const studentSummaries = useMemo<StudentSummary[]>(() => {
         const attemptsByStudent = new Map<string, AttemptItem[]>();
@@ -296,7 +292,7 @@ const StudentManagementPage: React.FC = () => {
                 caption="Students and their exam activity"
                 state={tableState}
                 error={errorMessage}
-                onRetry={() => void fetchData()}
+                onRetry={() => void studentsQuery.refetch()}
                 filtersActive={chips.length > 0}
                 onClearFilters={clearAllFilters}
                 filtersIcon={<Users size={18} aria-hidden="true" />}

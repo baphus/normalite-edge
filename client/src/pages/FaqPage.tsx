@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Plus } from 'lucide-react';
 import MarketingLayout from '@/components/marketing/MarketingLayout';
 import { PageHero } from '@/components/marketing/Primitives';
 
@@ -67,9 +68,10 @@ const FaqPage: React.FC = () => (
                         <details key={i} className="group">
                             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 font-lexend text-[16px] font-medium text-[#1A0E0E] transition-colors hover:bg-white/60 dark:text-white dark:hover:bg-white/5">
                                 <span>{faq.q}</span>
-                                <span className="material-symbols-outlined shrink-0 text-primary transition-transform group-open:rotate-45 dark:text-secondary">
-                                    add
-                                </span>
+                                <Plus
+                                    aria-hidden="true"
+                                    className="h-5 w-5 shrink-0 text-primary transition-transform group-open:rotate-45 dark:text-secondary"
+                                />
                             </summary>
                             <div className="px-6 pb-6 text-[15px] leading-relaxed text-[#4a3a3a] dark:text-gray-300">
                                 {faq.a}

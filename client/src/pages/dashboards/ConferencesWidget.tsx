@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Video, Clock3, CalendarIcon, ExternalLink, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -65,66 +66,64 @@ interface ConferencesWidgetProps {
     compact?: boolean;
 }
 
+interface ConferencesPayload {
+    items: ConferenceItem[];
+    total: number;
+}
+
+const NO_CONFERENCES: ConferencesPayload = { items: [], total: 0 };
+
 const ConferencesWidget: React.FC<ConferencesWidgetProps> = ({ compact = true }) => {
-    const [items, setItems] = useState<ConferenceItem[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [total, setTotal] = useState(0);
+    const sessionsQuery = useQuery({
+        queryKey: ['sessions'],
+        staleTime: 30_000,
+        queryFn: async (): Promise<ConferencesPayload> => {
+            const res = await api.get('/sessions');
+            const payload = res.data?.data;
+            const list: RawConference[] = Array.isArray(payload)
+                ? payload
+                : Array.isArray(payload?.items)
+                    ? payload.items
+                    : [];
 
-    useEffect(() => {
-        const fetchData = async () => {
-            setLoading(true);
-            try {
-                const res = await api.get('/sessions');
-                const payload = res.data?.data;
-                const list: RawConference[] = Array.isArray(payload)
-                    ? payload
-                    : Array.isArray(payload?.items)
-                        ? payload.items
-                        : [];
+            const now = new Date();
+            const todayStr = now.toISOString().split('T')[0];
 
-                const now = new Date();
-                const todayStr = now.toISOString().split('T')[0];
+            const mapped: ConferenceItem[] = list
+                .map((s) => {
+                    const startAt = s.startAt ? new Date(s.startAt) : null;
+                    const endAt = s.endAt ? new Date(s.endAt) : null;
+                    const scheduledDate = normalizeDate(s.scheduledDate || s.startAt);
+                    const startTime = startAt
+                        ? `${startAt.getUTCHours().toString().padStart(2, '0')}:${startAt.getUTCMinutes().toString().padStart(2, '0')}`
+                        : normalizeTime(s.startTime);
+                    const endTime = endAt
+                        ? `${endAt.getUTCHours().toString().padStart(2, '0')}:${endAt.getUTCMinutes().toString().padStart(2, '0')}`
+                        : normalizeTime(s.endTime);
+                    return { id: s.id, title: s.title, scheduledDate, startTime, endTime, meetingLink: s.meetingLink, isToday: scheduledDate === todayStr };
+                })
+                .filter((s) => {
+                    if (!s.scheduledDate || !s.startTime) return false;
+                    const start = new Date(`${s.scheduledDate}T${s.startTime}:00`);
+                    return !Number.isNaN(start.getTime()) && start >= now || s.isToday;
+                })
+                .filter((s) => {
+                    // keep today + future (not past)
+                    const end = new Date(`${s.scheduledDate}T${(s.endTime || s.startTime)}:00`);
+                    return !Number.isNaN(end.getTime()) && end >= now;
+                })
+                .sort((a, b) => {
+                    const da = new Date(`${a.scheduledDate}T${a.startTime}:00`).getTime();
+                    const db = new Date(`${b.scheduledDate}T${b.startTime}:00`).getTime();
+                    return da - db;
+                });
 
-                const mapped: ConferenceItem[] = list
-                    .map((s) => {
-                        const startAt = s.startAt ? new Date(s.startAt) : null;
-                        const endAt = s.endAt ? new Date(s.endAt) : null;
-                        const scheduledDate = normalizeDate(s.scheduledDate || s.startAt);
-                        const startTime = startAt
-                            ? `${startAt.getUTCHours().toString().padStart(2, '0')}:${startAt.getUTCMinutes().toString().padStart(2, '0')}`
-                            : normalizeTime(s.startTime);
-                        const endTime = endAt
-                            ? `${endAt.getUTCHours().toString().padStart(2, '0')}:${endAt.getUTCMinutes().toString().padStart(2, '0')}`
-                            : normalizeTime(s.endTime);
-                        return { id: s.id, title: s.title, scheduledDate, startTime, endTime, meetingLink: s.meetingLink, isToday: scheduledDate === todayStr };
-                    })
-                    .filter((s) => {
-                        if (!s.scheduledDate || !s.startTime) return false;
-                        const start = new Date(`${s.scheduledDate}T${s.startTime}:00`);
-                        return !Number.isNaN(start.getTime()) && start >= now || s.isToday;
-                    })
-                    .filter((s) => {
-                        // keep today + future (not past)
-                        const end = new Date(`${s.scheduledDate}T${(s.endTime || s.startTime)}:00`);
-                        return !Number.isNaN(end.getTime()) && end >= now;
-                    })
-                    .sort((a, b) => {
-                        const da = new Date(`${a.scheduledDate}T${a.startTime}:00`).getTime();
-                        const db = new Date(`${b.scheduledDate}T${b.startTime}:00`).getTime();
-                        return da - db;
-                    });
+            return { items: mapped.slice(0, 5), total: mapped.length };
+        },
+    });
 
-                setTotal(mapped.length);
-                setItems(mapped.slice(0, 5));
-            } catch {
-                setItems([]);
-                setTotal(0);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchData();
-    }, []);
+    const { items, total } = sessionsQuery.data ?? NO_CONFERENCES;
+    const loading = sessionsQuery.isPending;
 
     const todayCount = items.filter((i) => i.isToday).length;
     const upcomingCount = total - todayCount;

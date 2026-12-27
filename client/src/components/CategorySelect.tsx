@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronsUpDown, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ import {
 import { toast } from 'sonner';
 import { isAxiosError } from 'axios';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { PRESET_COLORS } from '@/lib/categoryTone';
 
 export interface Category {
@@ -47,33 +49,20 @@ export function CategorySelect({
     className,
 }: CategorySelectProps) {
     const [open, setOpen] = useState(false);
-    const [categories, setCategories] = useState<Category[]>([]);
-    const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
     const [selectedColor, setSelectedColor] = useState<string>(PRESET_COLORS[0]);
 
-    const fetchCategories = useCallback(() => {
-        // All state updates run in promise callbacks so the effect that kicks
-        // off the fetch performs no synchronous setState calls.
-        Promise.resolve()
-            .then(() => {
-                setLoading(true);
-                return api.get('/categories');
-            })
-            .then((res) => {
-                setCategories(res.data.data || []);
-            })
-            .catch(() => {
-                // silent
-            })
-            .finally(() => {
-                setLoading(false);
-            });
-    }, []);
-
-    useEffect(() => {
-        fetchCategories();
-    }, [fetchCategories]);
+    // Shared with the other category readers so opening a picker is instant.
+    const categoriesQuery = useQuery({
+        queryKey: ['categories'],
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const res = await api.get('/categories');
+            return (res.data.data || []) as Category[];
+        },
+    });
+    const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
+    const loading = categoriesQuery.isPending;
 
     const selectedCategory = useMemo(
         () => categories.find((c) => c.id === value),
@@ -99,8 +88,8 @@ export function CategorySelect({
 
         try {
             const res = await api.post('/categories', { name, color: selectedColor });
-            const newCategory = res.data.data;
-            setCategories((prev) =>
+            const newCategory = res.data.data as Category;
+            queryClient.setQueryData<Category[]>(['categories'], (prev = []) =>
                 prev.some((c) => c.id === newCategory.id)
                     ? prev
                     : [...prev, newCategory].sort((a, b) => a.name.localeCompare(b.name))

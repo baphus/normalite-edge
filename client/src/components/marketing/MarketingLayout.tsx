@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { LayoutDashboard, LogOut } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
@@ -118,12 +119,7 @@ const MarketingLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
                                                     onClick={() => setProfileOpen(false)}
                                                     className="mkt-focus flex w-full items-center gap-2 px-4 py-2.5 text-sm text-[#3a2727] transition-colors duration-150 hover:bg-[#f7f4ee]"
                                                 >
-                                                    <span
-                                                        className="material-symbols-outlined text-[18px]"
-                                                        aria-hidden="true"
-                                                    >
-                                                        dashboard
-                                                    </span>
+                                                    <LayoutDashboard className="h-[18px] w-[18px]" aria-hidden="true" />
                                                     Dashboard
                                                 </Link>
                                                 <button
@@ -134,12 +130,7 @@ const MarketingLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
                                                     }}
                                                     className="mkt-focus flex w-full items-center gap-2 px-4 py-2.5 text-sm text-red-600 transition-colors duration-150 hover:bg-red-50"
                                                 >
-                                                    <span
-                                                        className="material-symbols-outlined text-[18px]"
-                                                        aria-hidden="true"
-                                                    >
-                                                        logout
-                                                    </span>
+                                                    <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
                                                     Sign out
                                                 </button>
                                             </div>

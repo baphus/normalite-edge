@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
     Globe,
     Shield,
@@ -36,6 +37,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSyncStatus } from '@/hooks/useSyncStatus';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { toast } from 'sonner';
 
 /* ── Types ── */
@@ -52,6 +54,19 @@ const REDUCED_MOTION_OPTIONS: ReadonlyArray<{ value: ReducedMotionPreference; la
 
 const CONFETTI_STORAGE_KEY = 'pref-confetti';
 const REDUCED_MOTION_STORAGE_KEY = 'pref-reduced-motion';
+
+type SystemSettings = {
+    enforceExamSingleTab: boolean;
+    tabSwitchGraceSeconds: number;
+};
+
+const normalizeSystemSettings = (data: unknown): SystemSettings => {
+    const raw = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+    return {
+        enforceExamSingleTab: Boolean(raw.enforceExamSingleTab),
+        tabSwitchGraceSeconds: Math.max(1, Math.min(30, Number(raw.tabSwitchGraceSeconds || 5))),
+    };
+};
 
 /* ── Google "G" mark ── */
 
@@ -86,27 +101,27 @@ const SettingsPage: React.FC = () => {
     /* ── System settings state ── */
     const [enforceExamSingleTab, setEnforceExamSingleTab] = useState(false);
     const [tabSwitchGraceSeconds, setTabSwitchGraceSeconds] = useState(5);
-    const [systemLoading, setSystemLoading] = useState(false);
     const [systemSaving, setSystemSaving] = useState(false);
 
-    /* ── Fetch system settings (admin only) ── */
+    const systemSettingsQuery = useQuery({
+        queryKey: ['settings', 'system'],
+        enabled: isAdmin,
+        queryFn: async () => {
+            const response = await api.get('/settings/system');
+            return normalizeSystemSettings(response.data?.data);
+        },
+    });
+    const systemLoading = isAdmin && systemSettingsQuery.isLoading;
 
     useEffect(() => {
-        if (!isAdmin) return;
-        const fetchSystemSettings = async () => {
-            setSystemLoading(true);
-            try {
-                const response = await api.get('/settings/system');
-                setEnforceExamSingleTab(Boolean(response.data?.data?.enforceExamSingleTab));
-                setTabSwitchGraceSeconds(Math.max(1, Math.min(30, Number(response.data?.data?.tabSwitchGraceSeconds || 5))));
-            } catch (error) {
-                console.error('Failed to fetch system settings', error);
-            } finally {
-                setSystemLoading(false);
-            }
-        };
-        void fetchSystemSettings();
-    }, [isAdmin]);
+        const data = systemSettingsQuery.data;
+        if (!data) return;
+        // Defer the sync so the effect body performs no synchronous state updates.
+        Promise.resolve().then(() => {
+            setEnforceExamSingleTab(data.enforceExamSingleTab);
+            setTabSwitchGraceSeconds(data.tabSwitchGraceSeconds);
+        });
+    }, [systemSettingsQuery.data]);
 
     /* ── Security: revoke other sessions ── */
 
@@ -155,8 +170,10 @@ const SettingsPage: React.FC = () => {
                 enforceExamSingleTab: checked,
                 tabSwitchGraceSeconds,
             });
-            setEnforceExamSingleTab(Boolean(response.data?.data?.enforceExamSingleTab));
-            setTabSwitchGraceSeconds(Math.max(1, Math.min(30, Number(response.data?.data?.tabSwitchGraceSeconds || 5))));
+            const next = normalizeSystemSettings(response.data?.data);
+            queryClient.setQueryData(['settings', 'system'], next);
+            setEnforceExamSingleTab(next.enforceExamSingleTab);
+            setTabSwitchGraceSeconds(next.tabSwitchGraceSeconds);
             toast.success(checked ? 'Exam focus lock enabled.' : 'Exam focus lock disabled.');
         } catch (error) {
             console.error('Failed to update exam focus lock setting', error);
@@ -180,8 +197,10 @@ const SettingsPage: React.FC = () => {
                 enforceExamSingleTab,
                 tabSwitchGraceSeconds,
             });
-            setEnforceExamSingleTab(Boolean(response.data?.data?.enforceExamSingleTab));
-            setTabSwitchGraceSeconds(Math.max(1, Math.min(30, Number(response.data?.data?.tabSwitchGraceSeconds || 5))));
+            const next = normalizeSystemSettings(response.data?.data);
+            queryClient.setQueryData(['settings', 'system'], next);
+            setEnforceExamSingleTab(next.enforceExamSingleTab);
+            setTabSwitchGraceSeconds(next.tabSwitchGraceSeconds);
             toast.success('Tab switch countdown updated.');
         } catch (error) {
             console.error('Failed to update tab switch countdown', error);

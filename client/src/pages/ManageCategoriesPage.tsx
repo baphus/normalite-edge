@@ -1,8 +1,10 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { isAxiosError } from 'axios';
 import { MoreHorizontal, Pencil, Trash2, Plus } from 'lucide-react';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { formatShortDate } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,8 +36,6 @@ interface Category {
 }
 
 export default function ManageCategoriesPage() {
-    const [categories, setCategories] = useState<Category[]>([]);
-    const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -45,28 +45,16 @@ export default function ManageCategoriesPage() {
     const [color, setColor] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
-    const fetchCategories = useCallback(() => {
-        // All state updates run in promise callbacks so the effect that kicks
-        // off the fetch performs no synchronous setState calls.
-        Promise.resolve()
-            .then(() => {
-                setLoading(true);
-                return api.get('/categories');
-            })
-            .then((res) => {
-                setCategories(res.data.data || []);
-            })
-            .catch(() => {
-                toast.error('Failed to load categories');
-            })
-            .finally(() => {
-                setLoading(false);
-            });
-    }, []);
-
-    useEffect(() => {
-        void fetchCategories();
-    }, [fetchCategories]);
+    const categoriesQuery = useQuery({
+        queryKey: ['categories'],
+        queryFn: async () => {
+            const res = await api.get('/categories');
+            return (res.data.data || []) as Category[];
+        },
+        staleTime: 10 * 60_000,
+    });
+    const categories = categoriesQuery.data ?? [];
+    const loading = categoriesQuery.isLoading;
 
     const filteredCategories = useMemo(() => {
         const term = search.trim().toLowerCase();
@@ -112,7 +100,9 @@ export default function ManageCategoriesPage() {
                 toast.success('Category created');
             }
             setDialogOpen(false);
-            void fetchCategories();
+            void queryClient.invalidateQueries({ queryKey: ['categories'] });
+            void queryClient.invalidateQueries({ queryKey: ['decks'] });
+            void queryClient.invalidateQueries({ queryKey: ['exams'] });
         } catch (err: unknown) {
             const message = isAxiosError<{ message?: string }>(err)
                 ? err.response?.data?.message
@@ -130,7 +120,9 @@ export default function ManageCategoriesPage() {
             toast.success('Category deleted');
             setDeleteDialogOpen(false);
             setDeletingCategory(null);
-            void fetchCategories();
+            void queryClient.invalidateQueries({ queryKey: ['categories'] });
+            void queryClient.invalidateQueries({ queryKey: ['decks'] });
+            void queryClient.invalidateQueries({ queryKey: ['exams'] });
         } catch (err: unknown) {
             const message = isAxiosError<{ message?: string }>(err)
                 ? err.response?.data?.message

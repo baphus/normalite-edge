@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { BookOpen, CalendarDays, ChevronLeft, ChevronRight, FileText, Plus, UsersRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
@@ -248,33 +249,25 @@ const TopProgramsChart: React.FC<{ data: { program: string; averageScore: number
     </div>
 );
 
+const NO_CALENDAR_EVENTS: CalendarEvent[] = [];
+
 const DashboardCalendar: React.FC = () => {
     const now = new Date();
     const [year, setYear] = useState(now.getFullYear());
     const [month, setMonth] = useState(now.getMonth());
-    const [events, setEvents] = useState<CalendarEvent[]>([]);
-    const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        let cancelled = false;
-        Promise.resolve()
-            .then(() => {
-                setLoading(true);
-                return api.get<{ data?: CalendarEvent[] }>('/calendar', { params: { year, month: month + 1 } });
-            })
-            .then((response) => {
-                if (!cancelled) setEvents(Array.isArray(response.data.data) ? response.data.data : []);
-            })
-            .catch(() => {
-                if (!cancelled) setEvents([]);
-            })
-            .finally(() => {
-                if (!cancelled) setLoading(false);
+    const eventsQuery = useQuery({
+        queryKey: ['calendar', year, month + 1],
+        staleTime: 30_000,
+        queryFn: async () => {
+            const response = await api.get<{ data?: CalendarEvent[] }>('/calendar', {
+                params: { year, month: month + 1 },
             });
-        return () => {
-            cancelled = true;
-        };
-    }, [year, month]);
+            return Array.isArray(response.data.data) ? response.data.data : [];
+        },
+    });
+    const events = eventsQuery.data ?? NO_CALENDAR_EVENTS;
+    const loading = eventsQuery.isPending;
 
     const eventMap = useMemo(() => {
         const map = new Map<string, CalendarEvent[]>();

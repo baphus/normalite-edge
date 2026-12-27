@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import SettingsPage from '@/pages/SettingsPage'
 
 vi.mock('@/lib/axios', () => ({
@@ -35,7 +36,12 @@ beforeEach(() => {
 /** Renders SettingsPage and switches to the Preferences tab. */
 const renderPreferences = async () => {
     const user = userEvent.setup()
-    render(<SettingsPage />)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+        <QueryClientProvider client={client}>
+            <SettingsPage />
+        </QueryClientProvider>,
+    )
     await user.click(screen.getByRole('button', { name: /preferences/i }))
     return user
 }

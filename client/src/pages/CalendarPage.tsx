@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck — full rewrite, lint pass separately
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
     CalendarDays,
     ChevronLeft,
@@ -50,6 +51,7 @@ import {
 } from '@/components/ui/dialog';
 import { Calendar } from '@/components/ui/calendar';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { safeExternalUrl } from '@/lib/safeUrl';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStreakContext } from '@/contexts/StreakContext';
@@ -326,6 +328,8 @@ const StepIndicator: React.FC<{ current: number }> = ({ current }) => (
 /* CalendarPage                                                                */
 /* ────────────────────────────────────────────────────────────────────────── */
 
+const EMPTY_EVENTS: CalendarEvent[] = [];
+
 const CalendarPage: React.FC = () => {
     const { user } = useAuth();
     const canManage = user?.role === 'ADMIN' || user?.role === 'REVIEWER';
@@ -333,9 +337,6 @@ const CalendarPage: React.FC = () => {
     const today = new Date();
     const [viewYear, setViewYear] = useState(today.getFullYear());
     const [viewMonth, setViewMonth] = useState(today.getMonth() + 1); // 1-indexed
-
-    const [events, setEvents] = useState<CalendarEvent[]>([]);
-    const [loading, setLoading] = useState(false);
 
     // Day detail sheet
     const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -364,21 +365,16 @@ const CalendarPage: React.FC = () => {
     // Streak data comes from the shared provider (same tz-aware fetch as the rest of the app).
     const { streakCount, longestStreak, activeDays } = useStreakContext();
 
-    /* ── Fetch events ───────────────────────────────────────────────────── */
-    const fetchEvents = useCallback(async () => {
-        setLoading(true);
-        try {
+    /* ── Events ─────────────────────────────────────────────────────────── */
+    const eventsQuery = useQuery({
+        queryKey: ['calendar', viewYear, viewMonth],
+        queryFn: async () => {
             const res = await api.get('/calendar', { params: { year: viewYear, month: viewMonth } });
-            setEvents(res.data?.data ?? []);
-        } catch (error) {
-            console.error('Failed to fetch calendar events', error);
-            setEvents([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [viewYear, viewMonth]);
-
-    useEffect(() => { void Promise.resolve().then(() => fetchEvents()); }, [fetchEvents]);
+            return (res.data?.data ?? []) as CalendarEvent[];
+        },
+    });
+    const events: CalendarEvent[] = eventsQuery.isError ? EMPTY_EVENTS : (eventsQuery.data ?? EMPTY_EVENTS);
+    const loading = eventsQuery.isLoading;
 
     /* ── Calendar grid ──────────────────────────────────────────────────── */
     const firstDay = new Date(viewYear, viewMonth - 1, 1).getDay();
@@ -549,8 +545,9 @@ const CalendarPage: React.FC = () => {
             } else {
                 await api.post('/sessions', payload);
             }
+            void queryClient.invalidateQueries({ queryKey: ['calendar'] });
+            void queryClient.invalidateQueries({ queryKey: ['sessions'] });
             setWizardOpen(false);
-            fetchEvents();
         } catch { /* ignore */ }
         finally { setWizardSaving(false); }
     };
@@ -560,8 +557,9 @@ const CalendarPage: React.FC = () => {
         setDeleting(true);
         try {
             await api.delete(`/sessions/${deleteConferenceId}`);
+            void queryClient.invalidateQueries({ queryKey: ['calendar'] });
+            void queryClient.invalidateQueries({ queryKey: ['sessions'] });
             setDeleteConferenceId(null);
-            fetchEvents();
             // Remove from selected view if needed
             setSelectedDate(d => d);
         } catch { /* ignore */ }
@@ -1257,7 +1255,7 @@ const CalendarPage: React.FC = () => {
                 open={!!examDialogDate}
                 onOpenChange={(o) => { if (!o) setExamDialogDate(null); }}
                 prefillDate={examDialogDate}
-                onCreated={fetchEvents}
+                onCreated={() => { void eventsQuery.refetch(); }}
             />
 
             {/* ── Conference Wizard ────────────────────────────────────── */}

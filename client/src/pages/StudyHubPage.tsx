@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { SlidersHorizontal, X } from 'lucide-react';
 import api from '@/lib/axios';
+import { useAuth } from '@/contexts/AuthContext';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,67 +41,62 @@ interface DeckResponse {
     questions?: unknown[];
 }
 
-const StudyHubPage: React.FC = () => {
-    const [decks, setDecks] = useState<StudyDeck[]>([]);
-    const [loadState, setLoadState] = useState<'loading' | 'error' | 'ready'>('loading');
-    const [loadError, setLoadError] = useState<string | null>(null);
+const toStudyDeck = (deck: DeckResponse): StudyDeck => ({
+    id: deck.id,
+    title: deck.title,
+    description: deck.description || '',
+    category: deck.category || 'No category',
+    categoryCode: deck.categoryCode ?? null,
+    cardCount: deck.totalItems ?? deck.questions?.length ?? 0,
+});
 
+const NO_DECKS: StudyDeck[] = [];
+
+const StudyHubPage: React.FC = () => {
+    const { user } = useAuth();
     const [search, setSearch] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('all');
-    const [categoryColors, setCategoryColors] = useState<Record<string, string | null>>({});
 
-    const fetchDecks = useCallback(() => {
-        // All state updates run in promise callbacks so the effect that kicks
-        // off the fetch performs no synchronous setState calls.
-        Promise.resolve()
-            .then(() => {
-                setLoadState('loading');
-                setLoadError(null);
-                // A single `limit=100` request silently dropped everything past the
-                // first page. The server scopes reviewees to their own track, so the
-                // walked set is already narrow.
-                return fetchAllPages<DeckResponse>((page, limit) =>
-                    api.get('/decks', { params: { page, limit } }),
-                );
-            })
-            .then(({ items }) => {
-                setDecks(
-                    items.map((deck) => ({
-                        id: deck.id,
-                        title: deck.title,
-                        description: deck.description || '',
-                        category: deck.category || 'No category',
-                        categoryCode: deck.categoryCode ?? null,
-                        cardCount: deck.totalItems ?? deck.questions?.length ?? 0,
-                    })),
-                );
-                setLoadState('ready');
-            })
-            .catch((error) => {
-                console.error('Failed to fetch study decks', error);
-                setLoadError('We could not load your study decks.');
-                setLoadState('error');
-            });
-    }, []);
+    // A single `limit=100` request silently dropped everything past the first
+    // page. The server scopes reviewees to their own track, so the walked set
+    // is already narrow. Keyed by user so an account switch starts clean.
+    const decksQuery = useQuery({
+        queryKey: ['decks', 'list', user?.id],
+        enabled: Boolean(user?.id),
+        staleTime: 60_000,
+        queryFn: async () => {
+            const { items } = await fetchAllPages<DeckResponse>((page, limit) =>
+                api.get('/decks', { params: { page, limit } }),
+            );
+            return items.map(toStudyDeck);
+        },
+    });
 
-    useEffect(() => {
-        void fetchDecks();
-    }, [fetchDecks]);
+    // Reference data: rarely changes, refreshed in the background when stale.
+    const categoriesQuery = useQuery({
+        queryKey: ['categories'],
+        staleTime: 10 * 60_000,
+        queryFn: async () => {
+            const res = await api.get('/categories');
+            return (res.data.data || []) as Array<{ name: string; color?: string | null }>;
+        },
+    });
 
-    useEffect(() => {
-        api.get('/categories')
-            .then((res) => {
-                const cats = res.data.data || [];
-                const map: Record<string, string | null> = {};
-                for (const cat of cats) {
-                    map[cat.name] = cat.color ?? null;
-                }
-                setCategoryColors(map);
-            })
-            .catch(() => {
-                // silent — cards fall back to the neutral slate tone
-            });
-    }, []);
+    const decks = decksQuery.data ?? NO_DECKS;
+    const categoryColors = useMemo(() => {
+        const map: Record<string, string | null> = {};
+        for (const cat of categoriesQuery.data ?? []) {
+            map[cat.name] = cat.color ?? null;
+        }
+        return map;
+    }, [categoriesQuery.data]);
+
+    const loadState: 'loading' | 'error' | 'ready' = decksQuery.isPending
+        ? 'loading'
+        : decksQuery.isError && !decksQuery.data
+            ? 'error'
+            : 'ready';
+    const loadError = loadState === 'error' ? 'We could not load your study decks.' : null;
 
     const categoryOptions = useMemo(
         () => Array.from(new Set(decks.map((deck) => deck.category).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
@@ -273,7 +270,7 @@ const StudyHubPage: React.FC = () => {
                 caption="Study decks available to you"
                 state={loadState}
                 error={loadError}
-                onRetry={() => void fetchDecks()}
+                onRetry={() => void decksQuery.refetch()}
                 filtersActive={activeFilterCount > 0}
                 onClearFilters={clearAllFilters}
                 emptyTitle="No decks yet"

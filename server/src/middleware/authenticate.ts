@@ -3,7 +3,7 @@ import { verifySupabaseAccessToken, SupabaseIdentity, isGoogleIdentity } from '.
 import { catchAsync } from '../utils/catchAsync';
 import { ApiError } from '../utils/ApiError';
 import { isInternalEmail } from '../config/env';
-import prisma from '../config/db';
+import { getAuthUser } from '../services/authUserCache';
 import { authenticatedUserLimiter } from './authenticatedRateLimit';
 
 export interface AppUser {
@@ -78,10 +78,7 @@ export const requireRegistrationSession = catchAsync(
         const identity = await verifySupabaseAccessToken(readBearerToken(req));
         req.supabaseUser = identity;
 
-        const user = await prisma.user.findUnique({
-            where: { id: identity.id },
-            select: { id: true, status: true, role: true, email: true },
-        });
+        const user = await getAuthUser(identity.id);
 
         if (user) {
             if (user.status === 'DISABLED') {
@@ -123,10 +120,7 @@ export const authenticate = catchAsync(
         const identity = await verifySupabaseAccessToken(readBearerToken(req));
         req.supabaseUser = identity;
 
-        const user = await prisma.user.findUnique({
-            where: { id: identity.id },
-            select: { id: true, status: true, role: true, email: true },
-        });
+        const user = await getAuthUser(identity.id);
 
         if (!user) {
             // Authenticated with Supabase, but not registered with this app.

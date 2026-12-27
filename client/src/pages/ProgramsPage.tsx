@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { MoreHorizontal, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { formatShortDate } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -97,9 +99,6 @@ const getApiErrorMessage = (error: unknown): string => {
 const thirtyDaysAgoMs = () => Date.now() - (1000 * 60 * 60 * 24 * 30);
 
 const ProgramsPage: React.FC = () => {
-    const [programs, setPrograms] = useState<ProgramItem[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [codeFilters, setCodeFilters] = useState<Array<'WITH_CODE' | 'NO_CODE'>>([]);
     const [activityFilters, setActivityFilters] = useState<Array<'UPDATED_30_DAYS' | 'OLDER'>>([]);
@@ -113,31 +112,44 @@ const ProgramsPage: React.FC = () => {
     const [deleteTarget, setDeleteTarget] = useState<ProgramItem | null>(null);
 
     const [studentsOpen, setStudentsOpen] = useState(false);
-    const [studentsLoading, setStudentsLoading] = useState(false);
     const [studentSearch, setStudentSearch] = useState('');
-    const [programStudents, setProgramStudents] = useState<StudentItem[]>([]);
 
-    const fetchPrograms = useCallback(async () => {
-        setLoading(true);
-        setErrorMessage(null);
-        try {
+    const programsQuery = useQuery({
+        queryKey: ['tracks'],
+        queryFn: async () => {
             const response = await api.get('/tracks');
             const rows = (response.data?.data || []) as ProgramApiItem[];
-            setPrograms(rows.map(normalizeProgram));
-        } catch (error) {
-            setErrorMessage(getApiErrorMessage(error) || 'Failed to load programs.');
-            setPrograms([]);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+            return rows.map(normalizeProgram);
+        },
+        staleTime: 10 * 60_000,
+    });
+    const programs = programsQuery.data ?? [];
+    const loading = programsQuery.isLoading;
+    const errorMessage = programsQuery.isError
+        ? (getApiErrorMessage(programsQuery.error) || 'Failed to load programs.')
+        : null;
 
-    useEffect(() => {
-        const load = () => {
-            void fetchPrograms();
-        };
-        load();
-    }, [fetchPrograms]);
+    const studentsQuery = useQuery({
+        queryKey: ['users', 'track', selectedProgram?.id],
+        enabled: studentsOpen && Boolean(selectedProgram?.id),
+        staleTime: 60_000,
+        queryFn: async () => {
+            const allStudents: StudentItem[] = [];
+            let page = 1;
+            let totalPages = 1;
+            do {
+                const response = await api.get<UserListResponse>('/users', {
+                    params: { page, limit: 200, role: 'REVIEWEE', trackId: selectedProgram!.id },
+                });
+                allStudents.push(...(response.data?.data || []));
+                totalPages = response.data?.meta?.totalPages || 1;
+                page += 1;
+            } while (page <= totalPages);
+            return allStudents;
+        },
+    });
+    const programStudents = studentsQuery.data ?? [];
+    const studentsLoading = studentsQuery.isLoading;
 
     const filteredPrograms = useMemo(() => {
         const normalizedSearch = search.trim().toLowerCase();
@@ -223,10 +235,12 @@ const ProgramsPage: React.FC = () => {
                 await api.patch(`/tracks/${selectedProgram.id}`, payload);
                 toast.success('Program updated successfully.');
             }
+            void queryClient.invalidateQueries({ queryKey: ['decks'] });
+            void queryClient.invalidateQueries({ queryKey: ['exams'] });
             setIsFormOpen(false);
             setSelectedProgram(null);
             setFormState(defaultFormState);
-            await fetchPrograms();
+            await queryClient.invalidateQueries({ queryKey: ['tracks'] });
         } catch (error) {
             setFormError(getApiErrorMessage(error) || 'Failed to save program.');
         } finally {
@@ -242,40 +256,22 @@ const ProgramsPage: React.FC = () => {
             await api.delete(`/tracks/${target.id}`);
             if (selectedProgram?.id === target.id) {
                 setSelectedProgram(null);
-                setProgramStudents([]);
                 setStudentsOpen(false);
             }
             toast.success('Program deleted successfully.');
-            await fetchPrograms();
+            void queryClient.invalidateQueries({ queryKey: ['decks'] });
+            void queryClient.invalidateQueries({ queryKey: ['exams'] });
+            await queryClient.invalidateQueries({ queryKey: ['tracks'] });
+            void queryClient.invalidateQueries({ queryKey: ['users'] });
         } catch (error) {
             toast.error(getApiErrorMessage(error) || 'Failed to delete program.');
         }
     };
 
-    const fetchStudentsForProgram = async (program: ProgramItem) => {
+    const fetchStudentsForProgram = (program: ProgramItem) => {
         setSelectedProgram(program);
         setStudentsOpen(true);
         setStudentSearch('');
-        setStudentsLoading(true);
-        try {
-            const allStudents: StudentItem[] = [];
-            let page = 1;
-            let totalPages = 1;
-            do {
-                const response = await api.get<UserListResponse>('/users', {
-                    params: { page, limit: 200, role: 'REVIEWEE', trackId: program.id },
-                });
-                allStudents.push(...(response.data?.data || []));
-                totalPages = response.data?.meta?.totalPages || 1;
-                page += 1;
-            } while (page <= totalPages);
-            setProgramStudents(allStudents);
-        } catch (error) {
-            setProgramStudents([]);
-            toast.error(getApiErrorMessage(error) || 'Failed to load students for this program.');
-        } finally {
-            setStudentsLoading(false);
-        }
     };
 
     const columns = useMemo<ResourceColumn<ProgramItem>[]>(
@@ -397,7 +393,7 @@ const ProgramsPage: React.FC = () => {
                 caption="Programs used across registration and assignment"
                 state={tableState}
                 error={errorMessage}
-                onRetry={() => void fetchPrograms()}
+                onRetry={() => void programsQuery.refetch()}
                 emptyTitle="No programs yet"
                 emptyDescription="Create your first program to start assigning students."
                 emptyAction={createAction}
@@ -476,6 +472,12 @@ const ProgramsPage: React.FC = () => {
                         {studentsLoading ? (
                             <div className="flex items-center justify-center gap-3 py-16 text-sm text-gray-500">
                                 Loading students…
+                            </div>
+                        ) : studentsQuery.isError ? (
+                            <div className="py-16 text-center">
+                                <p className="text-sm font-semibold text-rose-600">
+                                    {getApiErrorMessage(studentsQuery.error) || 'Failed to load students for this program.'}
+                                </p>
                             </div>
                         ) : filteredStudents.length === 0 ? (
                             <div className="py-16 text-center">

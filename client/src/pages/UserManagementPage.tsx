@@ -1,4 +1,5 @@
 ﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
     ArrowDown,
     ArrowUp,
@@ -46,6 +47,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import api from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useSearchParams } from 'react-router-dom';
@@ -190,12 +192,9 @@ const formatDate = (value: string) => new Date(value).toLocaleDateString('en-US'
 
 const UserManagementPage: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
-    const [users, setUsers] = useState<User[]>([]);
     const [page, setPage] = useState(1);
     const [limit, setLimit] = useState(25);
-    const [loading, setLoading] = useState(false);
     const [mutatingId, setMutatingId] = useState<string | null>(null);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [roleFilters, setRoleFilters] = useState<UserRole[]>([]);
     const [statusFilters, setStatusFilters] = useState<UiStatus[]>([]);
@@ -231,30 +230,24 @@ const UserManagementPage: React.FC = () => {
         joined: true,
     });
 
-    const fetchUsers = useCallback(async () => {
-        setLoading(true);
-        setErrorMessage(null);
-        try {
+    const usersQuery = useQuery({
+        queryKey: ['users', 'manage'],
+        staleTime: 60_000,
+        queryFn: async () => {
             const result = await fetchAllPages<UserApiItem>((nextPage, nextLimit) =>
                 api.get('/users', { params: { page: nextPage, limit: nextLimit } }),
             );
-            setUsers(result.items.map(toUiUser));
             if (result.truncated) {
                 toast.warning('This user directory is unusually large — some users may not be shown.');
             }
-        } catch (error) {
-            setErrorMessage(getApiErrorMessage(error) || 'Failed to load users');
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        const load = () => {
-            void fetchUsers();
-        };
-        load();
-    }, [fetchUsers]);
+            return result.items.map(toUiUser);
+        },
+    });
+    const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+    const loading = usersQuery.isLoading;
+    const errorMessage = usersQuery.isError
+        ? (getApiErrorMessage(usersQuery.error) || 'Failed to load users')
+        : null;
 
     useEffect(() => {
         const timeout = setTimeout(() => {
@@ -306,7 +299,7 @@ const UserManagementPage: React.FC = () => {
         try {
             setMutatingId(target.id);
             await api.delete(`/users/${target.id}`);
-            void fetchUsers();
+            void queryClient.invalidateQueries({ queryKey: ['users'] });
             toast.success(`${target.name} has been deleted.`);
         } catch (error) {
             toast.error(getApiErrorMessage(error) || 'Failed to delete user.');
@@ -337,7 +330,7 @@ const UserManagementPage: React.FC = () => {
             setInviteEmail(createForm.email.trim());
             setIsCreateModalOpen(false);
             setCreateForm({ ...defaultCreateForm });
-            void fetchUsers();
+            void queryClient.invalidateQueries({ queryKey: ['users'] });
             toast.success('Invite link created.');
         } catch (error) {
             setCreateError(getApiErrorMessage(error) || 'Failed to create user');
@@ -385,7 +378,7 @@ const UserManagementPage: React.FC = () => {
             }
             setIsEditModalOpen(false);
             setSelectedUser(null);
-            void fetchUsers();
+            void queryClient.invalidateQueries({ queryKey: ['users'] });
             toast.success('User updated successfully.');
         } catch (error) {
             toast.error(getApiErrorMessage(error) || 'Failed to update user.');

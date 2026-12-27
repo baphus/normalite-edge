@@ -20,6 +20,13 @@ import { ApiError } from '../../utils/ApiError';
 
 const router = Router();
 
+// API responses are per-user (or auth-gated reference data). Caching happens
+// in the React Query client; browsers and proxies must always revalidate.
+router.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    next();
+});
+
 // ─── Global UUID Validation for Path Parameters ────────
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const UUID_PARAM_NAMES = ['id', 'sessionId', 'examId', 'attemptId', 'deckId'];

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
     Clock3,
     Search,
@@ -98,9 +99,11 @@ const toDateInputValue = (date: Date) => {
     return `${year}-${month}-${day}`;
 };
 
+const EMPTY_LOGS: AuditLog[] = [];
+
 const LogsPage: React.FC = () => {
-    const [logs, setLogs] = useState<AuditLog[]>([]);
     const [search, setSearch] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [actionFilter, setActionFilter] = useState('all');
     const [roleFilter, setRoleFilter] = useState('all');
     const [entityFilter, setEntityFilter] = useState('all');
@@ -109,75 +112,44 @@ const LogsPage: React.FC = () => {
     const [activePreset, setActivePreset] = useState<'today' | 'last7' | 'last30' | null>(null);
     const [page, setPage] = useState(1);
     const [limit, setLimit] = useState(25);
-    const [total, setTotal] = useState(0);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-
-    const totalPages = Math.max(1, Math.ceil(total / limit));
-
-    // `search` is debounced, so the fetch callback reads it through a ref and
-    // stays stable across keystrokes; the search-driven effect re-fetches on
-    // its own debounced timer.
-    const searchRef = useRef(search);
-    useEffect(() => {
-        searchRef.current = search;
-    }, [search]);
-
-    const fetchLogs = useCallback(() => {
-        // All state updates run in promise callbacks so the effects that kick
-        // off the fetch perform no synchronous setState calls.
-        Promise.resolve()
-            .then(() => {
-                setLoading(true);
-                setError(null);
-                return api.get('/audit/logs', {
-                    params: {
-                        page,
-                        limit,
-                        search: searchRef.current || undefined,
-                        action: actionFilter === 'all' ? undefined : actionFilter,
-                        actorRole: roleFilter === 'all' ? undefined : roleFilter,
-                        entityType: entityFilter === 'all' ? undefined : entityFilter,
-                        from: fromDate ? `${fromDate}T00:00:00.000Z` : undefined,
-                        to: toDate ? `${toDate}T23:59:59.999Z` : undefined,
-                    },
-                });
-            })
-            .then((response) => {
-                const data = (response.data?.data || []) as AuditLog[];
-                setLogs(data);
-                setTotal(response.data?.meta?.total || data.length);
-            })
-            .catch((err: unknown) => {
-                const message = isAxiosError<{ message?: string }>(err)
-                    ? err.response?.data?.message
-                    : undefined;
-                setError(message || 'Failed to load audit logs');
-                setLogs([]);
-                setTotal(0);
-            })
-            .finally(() => {
-                setLoading(false);
-            });
-    }, [page, limit, actionFilter, roleFilter, entityFilter, fromDate, toDate]);
-
-    const fetchLogsRef = useRef(fetchLogs);
-    useEffect(() => {
-        fetchLogsRef.current = fetchLogs;
-    }, [fetchLogs]);
-
-    useEffect(() => {
-        fetchLogs();
-    }, [fetchLogs]);
 
     useEffect(() => {
         const timeout = setTimeout(() => {
+            setDebouncedSearch(search);
             setPage(1);
-            fetchLogsRef.current();
         }, 300);
-
         return () => clearTimeout(timeout);
     }, [search]);
+
+    const logsQuery = useQuery({
+        queryKey: ['audit-logs', { page, limit, search: debouncedSearch, actionFilter, roleFilter, entityFilter, fromDate, toDate }],
+        placeholderData: keepPreviousData,
+        queryFn: async () => {
+            const response = await api.get('/audit/logs', {
+                params: {
+                    page,
+                    limit,
+                    search: debouncedSearch || undefined,
+                    action: actionFilter === 'all' ? undefined : actionFilter,
+                    actorRole: roleFilter === 'all' ? undefined : roleFilter,
+                    entityType: entityFilter === 'all' ? undefined : entityFilter,
+                    from: fromDate ? `${fromDate}T00:00:00.000Z` : undefined,
+                    to: toDate ? `${toDate}T23:59:59.999Z` : undefined,
+                },
+            });
+            const data = (response.data?.data || []) as AuditLog[];
+            return { logs: data, total: response.data?.meta?.total || data.length };
+        },
+    });
+    const logs = logsQuery.isError ? EMPTY_LOGS : (logsQuery.data?.logs ?? EMPTY_LOGS);
+    const total = logsQuery.isError ? 0 : (logsQuery.data?.total ?? 0);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const loading = logsQuery.isLoading;
+    const refreshing = logsQuery.isFetching;
+    const error = logsQuery.isError
+        ? (isAxiosError<{ message?: string }>(logsQuery.error) && logsQuery.error.response?.data?.message)
+            || 'Failed to load audit logs'
+        : null;
 
     const entityOptions = useMemo(() => {
         const values = new Set<string>();
@@ -236,7 +208,7 @@ const LogsPage: React.FC = () => {
                     <Button variant="outline" onClick={exportPageAsCsv} className="h-8 rounded-md px-3 font-semibold border-gray-200 gap-1.5 text-xs bg-white">
                         <Download size={13} /> Export CSV
                     </Button>
-                    <Button onClick={fetchLogs} className="h-8 rounded-md px-3 bg-primary hover:bg-primary/95 text-white font-semibold gap-1.5 text-xs">
+                    <Button onClick={() => void logsQuery.refetch()} disabled={refreshing} className="h-8 rounded-md px-3 bg-primary hover:bg-primary/95 text-white font-semibold gap-1.5 text-xs">
                         <RefreshCw size={13} /> Refresh
                     </Button>
                 </div>
@@ -256,7 +228,7 @@ const LogsPage: React.FC = () => {
                             />
                         </div>
                         <div className="flex items-center gap-2 w-full md:w-auto flex-wrap md:flex-nowrap">
-                            <Select value={actionFilter} onValueChange={setActionFilter}>
+                            <Select value={actionFilter} onValueChange={(value) => { setPage(1); setActionFilter(value); }}>
                                 <SelectTrigger className="w-full md:w-36 h-8 rounded-md border-gray-200 font-semibold text-xs bg-white focus:ring-primary/20">
                                     <SelectValue placeholder="All Actions" />
                                 </SelectTrigger>
@@ -274,7 +246,7 @@ const LogsPage: React.FC = () => {
                                     <SelectItem value="REJECT">Reject</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <Select value={roleFilter} onValueChange={setRoleFilter}>
+                            <Select value={roleFilter} onValueChange={(value) => { setPage(1); setRoleFilter(value); }}>
                                 <SelectTrigger className="w-full md:w-32 h-8 rounded-md border-gray-200 font-semibold text-xs bg-white focus:ring-primary/20">
                                     <SelectValue placeholder="All Roles" />
                                 </SelectTrigger>
@@ -285,7 +257,7 @@ const LogsPage: React.FC = () => {
                                     <SelectItem value="REVIEWEE">Reviewee</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <Select value={entityFilter} onValueChange={setEntityFilter}>
+                            <Select value={entityFilter} onValueChange={(value) => { setPage(1); setEntityFilter(value); }}>
                                 <SelectTrigger className="w-full md:w-36 h-8 rounded-md border-gray-200 font-semibold text-xs bg-white focus:ring-primary/20">
                                     <SelectValue placeholder="All Entities" />
                                 </SelectTrigger>
@@ -420,7 +392,7 @@ const LogsPage: React.FC = () => {
                             <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => { setSearch(''); setActionFilter('all'); setRoleFilter('all'); setEntityFilter('all'); setFromDate(''); setToDate(''); setActivePreset(null); setPage(1); }}
+                                onClick={() => { setSearch(''); setDebouncedSearch(''); setActionFilter('all'); setRoleFilter('all'); setEntityFilter('all'); setFromDate(''); setToDate(''); setActivePreset(null); setPage(1); }}
                                 className="h-7 rounded-md text-xs border-gray-200"
                             >
                                 Clear All Filters
@@ -439,7 +411,7 @@ const LogsPage: React.FC = () => {
                     onPageChange={setPage}
                     onPageSizeChange={(nextLimit) => { setPage(1); setLimit(nextLimit); }}
                     itemLabel="entries"
-                    disabled={loading}
+                    disabled={refreshing}
                 />
             )}
         </div>

@@ -1,5 +1,18 @@
 import prisma from '../config/db';
 import { ApiError } from '../utils/ApiError';
+import { TtlCache } from '../utils/ttlCache';
+
+type CampusRow = {
+    id: string;
+    name: string;
+    code: string | null;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+};
+
+const campusListCache = new TtlCache<CampusRow[]>();
+const CAMPUS_TTL_MS = 60_000;
 
 export class CampusService {
     private normalizeCampus(campus: {
@@ -53,18 +66,20 @@ export class CampusService {
     }
 
     async listCampuses() {
-        const campuses = await prisma.campus.findMany({
-            where: { isActive: true },
-            orderBy: { name: 'asc' },
-            select: {
-                id: true,
-                name: true,
-                code: true,
-                isActive: true,
-                createdAt: true,
-                updatedAt: true,
-            },
-        });
+        const campuses = await campusListCache.getOrSet('all', CAMPUS_TTL_MS, () =>
+            prisma.campus.findMany({
+                where: { isActive: true },
+                orderBy: { name: 'asc' },
+                select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    isActive: true,
+                    createdAt: true,
+                    updatedAt: true,
+                },
+            }),
+        );
 
         return campuses.map((campus) => this.normalizeCampus(campus));
     }
@@ -94,6 +109,7 @@ export class CampusService {
             });
         });
 
+        campusListCache.delete('all');
         return this.normalizeCampus(campus);
     }
 
@@ -138,6 +154,7 @@ export class CampusService {
             });
         });
 
+        campusListCache.delete('all');
         return this.normalizeCampus(updatedCampus);
     }
 
@@ -168,6 +185,7 @@ export class CampusService {
             return existing;
         });
 
+        campusListCache.delete('all');
         return this.normalizeCampus(deletedCampus);
     }
 }
