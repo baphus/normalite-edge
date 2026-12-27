@@ -64,6 +64,7 @@ const IdentificationCard: React.FC<IdentificationCardProps> = ({
     isUploadingPicture,
 }) => {
     const [imgError, setImgError] = useState(false);
+    const [year] = useState(() => new Date().getFullYear());
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const editable = Boolean(onPictureChange);
 
@@ -186,7 +187,7 @@ const IdentificationCard: React.FC<IdentificationCardProps> = ({
                         <p className="font-mono text-[9px] tracking-[0.14em] text-gray-400 uppercase">
                             {(userId || '00000000').toString().slice(0, 8).toUpperCase()}-NE
                         </p>
-                        <p className="text-[9px] uppercase tracking-widest font-black text-primary">{new Date().getFullYear()}</p>
+                        <p className="text-[9px] uppercase tracking-widest font-black text-primary">{year}</p>
                     </div>
                 </div>
 

@@ -18,8 +18,6 @@ import {
     mergeAnswers,
     normalizeChoice,
     answersToMap,
-    type AnswerMetaInput,
-    type ExistingAnswer,
 } from './attemptGrading';
 
 export class AttemptService {
@@ -630,7 +628,7 @@ export class AttemptService {
                 recipientUserId: attempt.userId,
                 type: 'EXAM_AUTO_SUBMITTED',
                 title: 'Exam Auto-Submitted',
-                message: `Your attempt for \"${attempt.exam.title}\" was automatically submitted when time expired.`,
+                message: `Your attempt for "${attempt.exam.title}" was automatically submitted when time expired.`,
                 link: `/exam-results/${attemptId}`,
                 entityType: 'attempt',
                 entityId: attemptId,
@@ -997,7 +995,7 @@ export class AttemptService {
                 return {
                     ...attemptWithoutScore,
                     ...(resultsReleased ? { score, percentage } : {}),
-                    exam: this.normalizeExam({ ...attempt.exam, questions: new Array(0) }),
+                    exam: this.normalizeExam({ ...attempt.exam, questions: [] }),
                     user: this.normalizeUser(attempt.user),
                     answers: Object.fromEntries(attempt.answers.map((a) => [a.questionId, a.selectedChoice])),
                 };

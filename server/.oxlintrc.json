@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "node"],
+  "env": {
+    "node": true,
+    "es2024": true
+  },
+  "options": {
+    "denyWarnings": true
+  },
+  "ignorePatterns": ["dist/**", "coverage/**"]
+}

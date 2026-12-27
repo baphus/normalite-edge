@@ -94,6 +94,8 @@ const formatVisibilityTracks = (tracks: Track[]) => {
 };
 
 
+const EMPTY_DECKS: Deck[] = [];
+
 const ManageMaterialsPage: React.FC = () => {
     const { user } = useAuth();
     const [view, setView] = useState<ManageView>('table');
@@ -133,7 +135,7 @@ const ManageMaterialsPage: React.FC = () => {
             return result.items.map(normalizeDeckItem);
         },
     });
-    const decks = decksQuery.data ?? [];
+    const decks = decksQuery.data ?? EMPTY_DECKS;
     const isLoading = decksQuery.isLoading;
     const error = decksQuery.isError ? 'Could not load materials' : null;
 

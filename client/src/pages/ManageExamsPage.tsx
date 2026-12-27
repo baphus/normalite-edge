@@ -194,6 +194,8 @@ const mapExam = (exam: ManagedExamApi, tracks: TrackOption[]): Exam => {
     };
 };
 
+const EMPTY_TRACK_OPTIONS: TrackOption[] = [];
+
 const ManageExamsPage: React.FC = () => {
     const { user } = useAuth();
     const isReviewer = user?.role === 'REVIEWER';
@@ -238,7 +240,7 @@ const ManageExamsPage: React.FC = () => {
         },
         staleTime: 10 * 60_000,
     });
-    const trackOptions = tracksQuery.data ?? [];
+    const trackOptions = tracksQuery.data ?? EMPTY_TRACK_OPTIONS;
 
     const categoriesQuery = useQuery({
         queryKey: ['categories'],
@@ -486,6 +488,7 @@ const ManageExamsPage: React.FC = () => {
         }
     };
 
+    const userId = user?.id;
     const handleDuplicate = useCallback(async (examId: string) => {
         setActionExamId(examId);
         try {
@@ -532,7 +535,7 @@ const ManageExamsPage: React.FC = () => {
 
             const createResponse = await api.post('/exams', payload);
             const created = createResponse.data?.data as ManagedExamApi;
-            queryClient.setQueryData<ManagedExamApi[]>(['exams', 'manage', user?.id], (prev) => [created, ...(prev ?? [])]);
+            queryClient.setQueryData<ManagedExamApi[]>(['exams', 'manage', userId], (prev) => [created, ...(prev ?? [])]);
             void queryClient.invalidateQueries({ queryKey: ['exams'] });
             void queryClient.invalidateQueries({ queryKey: ['calendar'] });
             toast.success('Exam duplicated as draft.');
@@ -542,7 +545,7 @@ const ManageExamsPage: React.FC = () => {
         } finally {
             setActionExamId(null);
         }
-    }, [user?.id]);
+    }, [userId]);
 
     const handleExportToStudyMaterial = useCallback(async (examId: string) => {
         setActionExamId(examId);

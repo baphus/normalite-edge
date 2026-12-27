@@ -521,6 +521,7 @@ const SessionSection: React.FC<{
 /* ================================================================== */
 const VideoConferencePage: React.FC = () => {
     const { user } = useAuth();
+    const [now] = useState(() => new Date());
     const sessionsQuery = useQuery({
         queryKey: ['sessions'],
         queryFn: async () => {
@@ -550,7 +551,6 @@ const VideoConferencePage: React.FC = () => {
 
     /* ---------- grouping ---------- */
     const grouped = useMemo(() => {
-        const now = new Date();
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
         const toStart = (s: Session) => new Date(`${s.scheduledDate}T${s.startTime}:00`);
@@ -574,7 +574,7 @@ const VideoConferencePage: React.FC = () => {
                 .filter((s) => toEnd(s) < todayStart)
                 .sort((a, b) => toStart(b).getTime() - toStart(a).getTime()),
         };
-    }, [sessions]);
+    }, [sessions, now]);
 
     /* ---------- wizard helpers ---------- */
     const resetWizard = () => { setWizard(INITIAL_WIZARD); setStep(1); setCreateError(''); };
@@ -814,7 +814,7 @@ const VideoConferencePage: React.FC = () => {
                                         mode="single"
                                         selected={wizard.date}
                                         onSelect={(date) => setWizard((prev) => ({ ...prev, date }))}
-                                        disabled={{ before: new Date() }}
+                                        disabled={{ before: now }}
                                     />
                                 </div>
                                 {wizard.date && (

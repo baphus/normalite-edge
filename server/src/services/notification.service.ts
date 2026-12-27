@@ -137,7 +137,7 @@ export class NotificationService {
             where: {
                 role: 'REVIEWEE',
                 status: 'ACTIVE',
-                ...(audienceClause || {}),
+                ...audienceClause,
                 ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
             },
             select: { id: true },

@@ -31,7 +31,7 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
     const recentAttempts = stats?.recentAttempts || [];
     const upcomingExams = stats?.upcomingExams || [];
 
-    const today = new Date();
+    const [today] = useState(() => new Date());
     const hour = today.getHours();
     const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     const dateLabel = today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });

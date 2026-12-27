@@ -34,7 +34,8 @@ interface DailyChallengeProps {
 
 export const DailyChallenge: React.FC<DailyChallengeProps> = ({ onAnswered }) => {
     const { user } = useAuth();
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const [today] = useState(() => new Date());
+    const todayKey = today.toISOString().slice(0, 10);
 
     const [question, setQuestion] = useState<DailyQuestion | null>(null);
     const [loading, setLoading] = useState(true);
@@ -196,7 +197,7 @@ export const DailyChallenge: React.FC<DailyChallengeProps> = ({ onAnswered }) =>
                                 Daily Challenge
                             </DialogTitle>
                             <span className="ml-auto rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
-                                {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                {today.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                             </span>
                         </div>
                     </DialogHeader>

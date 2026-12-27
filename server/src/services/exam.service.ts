@@ -57,6 +57,7 @@ export class ExamService {
         const deaccented = mapped.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
         const normalizedWhitespace = deaccented.replace(/\r\n/g, '\n').replace(/\u00A0/g, ' ');
 
+        // oxlint-disable-next-line eslint/no-control-regex -- intentionally strips control characters
         return normalizedWhitespace.replace(/[^\x09\x0A\x0D\x20-\x7E\x80-\xFF]/g, '');
     }
 
@@ -334,7 +335,7 @@ export class ExamService {
             .filter(Boolean);
 
         const descriptionParts = [exam.description?.trim()].filter((value): value is string => Boolean(value));
-        descriptionParts.push(`Exported from mock exam \"${exam.title}\".`);
+        descriptionParts.push(`Exported from mock exam "${exam.title}".`);
         if (sectionSummary.length > 0) {
             descriptionParts.push(`Sections: ${sectionSummary.join(', ')}`);
         }

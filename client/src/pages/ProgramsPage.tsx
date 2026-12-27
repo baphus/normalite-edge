@@ -66,6 +66,9 @@ type ProgramFormState = {
     code: string;
 };
 
+const EMPTY_PROGRAMS: ProgramItem[] = [];
+const EMPTY_STUDENTS: StudentItem[] = [];
+
 const defaultFormState: ProgramFormState = {
     name: '',
     code: '',
@@ -123,7 +126,7 @@ const ProgramsPage: React.FC = () => {
         },
         staleTime: 10 * 60_000,
     });
-    const programs = programsQuery.data ?? [];
+    const programs = programsQuery.data ?? EMPTY_PROGRAMS;
     const loading = programsQuery.isLoading;
     const errorMessage = programsQuery.isError
         ? (getApiErrorMessage(programsQuery.error) || 'Failed to load programs.')
@@ -148,7 +151,7 @@ const ProgramsPage: React.FC = () => {
             return allStudents;
         },
     });
-    const programStudents = studentsQuery.data ?? [];
+    const programStudents = studentsQuery.data ?? EMPTY_STUDENTS;
     const studentsLoading = studentsQuery.isLoading;
 
     const filteredPrograms = useMemo(() => {

@@ -35,6 +35,8 @@ interface Category {
     _count: { exams: number; decks: number };
 }
 
+const EMPTY_CATEGORIES: Category[] = [];
+
 export default function ManageCategoriesPage() {
     const [search, setSearch] = useState('');
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -53,7 +55,7 @@ export default function ManageCategoriesPage() {
         },
         staleTime: 10 * 60_000,
     });
-    const categories = categoriesQuery.data ?? [];
+    const categories = categoriesQuery.data ?? EMPTY_CATEGORIES;
     const loading = categoriesQuery.isLoading;
 
     const filteredCategories = useMemo(() => {

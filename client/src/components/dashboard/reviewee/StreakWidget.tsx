@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Flame } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -37,7 +37,7 @@ export const StreakWidget: React.FC<StreakWidgetProps> = ({
     activeDays,
     onStartStreak,
 }) => {
-    const today = new Date();
+    const [today] = useState(() => new Date());
     const todayStr = toLocalDateString(today);
 
     // Build the current week's dates (Sun–Sat)

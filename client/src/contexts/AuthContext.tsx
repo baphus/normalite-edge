@@ -266,6 +266,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await loadProfile(data.session);
     }, [loadProfile]);
 
+    const userId = user?.id;
     const logout = useCallback(async () => {
         try {
             await api.post('/auth/logout');
@@ -274,9 +275,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } finally {
             // A shared browser must not keep this account's decks, progress or
             // exam drafts readable after the next person signs in.
-            if (user?.id) {
-                clearExamDrafts(user.id);
-                await clearOfflineDataForUser(user.id).catch(() => undefined);
+            if (userId) {
+                clearExamDrafts(userId);
+                await clearOfflineDataForUser(userId).catch(() => undefined);
             }
             queryClient.clear();
             await supabase.auth.signOut();
@@ -286,7 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             reportedSessionRef.current = null;
             window.location.href = '/login';
         }
-    }, [user?.id]);
+    }, [userId]);
 
     const updateUser = useCallback((userData: User) => {
         setUser(normalizeUser(userData));

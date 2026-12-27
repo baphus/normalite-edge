@@ -68,6 +68,9 @@ type CampusFormState = {
     code: string;
 };
 
+const EMPTY_CAMPUSES: CampusItem[] = [];
+const EMPTY_MEMBERS: MemberItem[] = [];
+
 const defaultFormState: CampusFormState = {
     name: '',
     code: '',
@@ -125,7 +128,7 @@ const CampusesPage: React.FC = () => {
         },
         staleTime: 10 * 60_000,
     });
-    const campuses = campusesQuery.data ?? [];
+    const campuses = campusesQuery.data ?? EMPTY_CAMPUSES;
     const loading = campusesQuery.isLoading;
     const errorMessage = campusesQuery.isError
         ? (getApiErrorMessage(campusesQuery.error) || 'Failed to load campuses.')
@@ -151,7 +154,7 @@ const CampusesPage: React.FC = () => {
             return allMembers;
         },
     });
-    const campusMembers = membersQuery.data ?? [];
+    const campusMembers = membersQuery.data ?? EMPTY_MEMBERS;
     const membersLoading = membersQuery.isLoading;
 
     const filteredCampuses = useMemo(() => {

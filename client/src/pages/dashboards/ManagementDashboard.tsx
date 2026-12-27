@@ -252,7 +252,7 @@ const TopProgramsChart: React.FC<{ data: { program: string; averageScore: number
 const NO_CALENDAR_EVENTS: CalendarEvent[] = [];
 
 const DashboardCalendar: React.FC = () => {
-    const now = new Date();
+    const [now] = useState(() => new Date());
     const [year, setYear] = useState(now.getFullYear());
     const [month, setMonth] = useState(now.getMonth());
 
@@ -397,6 +397,9 @@ const DashboardCalendar: React.FC = () => {
 
 export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({ displayName, firstName, profilePicture, role, stats: rawStats }) => {
     const stats = rawStats as ManagementDashboardStats | null;
+    const [now] = useState(() => new Date());
+    const hour = now.getHours();
+    const greeting = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
     const isAdmin = role === 'ADMIN';
     const submissions = useMemo(
         () => (isAdmin ? stats?.recentSubmissions ?? [] : stats?.recentAttempts ?? []),
@@ -479,7 +482,7 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({ displa
                         <AvatarFallback className="bg-primary/5 text-[13px] font-semibold text-primary">{initialsFromName(displayName)}</AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                        <h2 className="text-[16px] font-semibold tracking-tight text-slate-900">Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, {firstName}</h2>
+                        <h2 className="text-[16px] font-semibold tracking-tight text-slate-900">Good {greeting}, {firstName}</h2>
                     </div>
                 </div>
             </section>

@@ -84,7 +84,7 @@ const firstDayOfWeek = (year: number, month: number) => new Date(year, month, 1)
 const NO_EVENTS: CalendarEvent[] = [];
 
 const CalendarEventsWidget: React.FC = () => {
-    const now = new Date();
+    const [now] = useState(() => new Date());
     const [viewYear, setViewYear] = useState(now.getFullYear());
     const [viewMonth, setViewMonth] = useState(now.getMonth()); // 0-based
     const [selectedDay, setSelectedDay] = useState<string | null>(null); // YYYY-MM-DD or null

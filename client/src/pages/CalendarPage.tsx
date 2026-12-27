@@ -334,7 +334,7 @@ const CalendarPage: React.FC = () => {
     const { user } = useAuth();
     const canManage = user?.role === 'ADMIN' || user?.role === 'REVIEWER';
 
-    const today = new Date();
+    const [today] = useState(() => new Date());
     const [viewYear, setViewYear] = useState(today.getFullYear());
     const [viewMonth, setViewMonth] = useState(today.getMonth() + 1); // 1-indexed
 
@@ -657,7 +657,6 @@ const CalendarPage: React.FC = () => {
                         {/* Show fire icons for active days in current week */}
                         <div className="flex items-center gap-1 ml-auto">
                             {(() => {
-                                const today = new Date();
                                 const startOfWeek = new Date(today);
                                 startOfWeek.setDate(today.getDate() - today.getDay());
                                 return Array.from({ length: 7 }, (_, i) => {

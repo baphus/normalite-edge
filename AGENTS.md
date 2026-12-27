@@ -30,7 +30,7 @@ cd client
 npm install
 npm run dev          # Vite dev server, port 5173
 npm run build        # tsc -b && vite build
-npm run lint         # eslint
+npm run lint         # oxlint
 ```
 
 **No `tsc:check` script exists** despite README references. Use `npx tsc --noEmit` in either package for type checking.

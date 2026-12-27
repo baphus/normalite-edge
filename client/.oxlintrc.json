@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "unicorn", "oxc"],
+  "env": {
+    "browser": true,
+    "es2024": true,
+    "vitest": true
+  },
+  "rules": {
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  },
+  "options": {
+    "denyWarnings": true
+  },
+  "ignorePatterns": ["dist/**", "coverage/**", "script.js"]
+}

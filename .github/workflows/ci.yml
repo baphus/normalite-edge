@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - run: npm run lint
       # No critical advisories in production dependencies. Highs from the
       # Prisma CLI's `effect` dependency are build-time only; see the audit note
       # in docs/audit-remediation-2026-12.md.

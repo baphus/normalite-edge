@@ -1,4 +1,4 @@
-import { Role, UserStatus, ExamStatus, FeedbackMode, Visibility, SystemSetting } from '@prisma/client';
+import { Role, UserStatus, ExamStatus, FeedbackMode, Visibility } from '@prisma/client';
 import prisma from '../src/config/db';
 import { supabaseAdmin } from '../src/config/supabase';
 
@@ -961,7 +961,7 @@ async function seed() {
     const reviewerAuthId = await ensureAuthUser('reviewer@normalite.test');
     const revieweeAuthId = await ensureAuthUser('reviewee@cnu.edu.ph');
 
-    const admin = await prisma.user.upsert({
+    await prisma.user.upsert({
         where: { email: 'admin@normalite.test' },
         update: {
             firstName: 'Admin',
