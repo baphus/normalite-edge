@@ -1,0 +1,835 @@
+/* Normalite EDGE - navigation convention for the nav-redesign prototypes.
+ *
+ * The reference is Instagram's chrome. The convention, restated:
+ *   - one row per destination; glyph 24px, label 15px, row 48px tall
+ *   - the active destination turns its glyph solid and steps the weight up
+ *   - accent colour is spent on counts and badges, never on whole rows
+ *   - desktop sidebar 240-268px, collapses to a rail under ~1180px
+ *   - mobile gets a centred wordmark header and a floating tab pill
+ *   - tab labels stay visible (Instagram's actual pattern - not a floating
+ *     active pill that hides the other labels)
+ *
+ * Each concept swaps the surface trio (--nav-surface / --nav-ink /
+ * --nav-accent) via a `.concept--N` class on <body>; layout rules are shared.
+ */
+
+:root {
+  --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --sans: 'Lexend', 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+  --mono: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+
+  /* Concept 1 defaults - Instagram's own dark chrome. */
+  --page: #14100f;
+  --card: #1d1717;
+  --ink: #ffffff;
+  --muted: rgba(255, 255, 255, 0.52);
+  --border: rgba(255, 255, 255, 0.08);
+
+  --nav-surface: #0d0f14;
+  --nav-ink: #ffffff;
+  --nav-ink-muted: rgba(255, 255, 255, 0.58);
+  --nav-hover: rgba(255, 255, 255, 0.06);
+  --nav-accent: #f2b744;
+  --nav-accent-soft: rgba(242, 183, 68, 0.16);
+  --nav-hairline: rgba(255, 255, 255, 0.08);
+  --nav-count-bg: rgba(255, 255, 255, 0.1);
+  --nav-count-ink: #ffffff;
+
+  --badge: #f2b744;
+  --tabbar-surface: rgba(20, 16, 15, 0.82);
+  --tabbar-hairline: rgba(255, 255, 255, 0.1);
+  --tabbar-shadow: 0 16px 34px -18px rgba(0, 0, 0, 0.9);
+  --tab-ink: rgba(255, 255, 255, 0.6);
+  --tab-ink-active: #ffffff;
+  --tab-active-bg: rgba(255, 255, 255, 0.1);
+
+  --ring: conic-gradient(from 210deg, #f2b744, #7a1e1e 52%, #f2b744);
+  --ring-empty: rgba(255, 255, 255, 0.14);
+  --avatar-bg: #7a1e1e;
+  --avatar-ink: #ffffff;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+figure,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--nav-accent);
+  outline-offset: 2px;
+}
+
+/* -- Icons -------------------------------------------------------------- */
+
+[data-ic] {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+[data-ic] > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* -- Shell skeleton ----------------------------------------------------- */
+
+.shell {
+  display: flex;
+  align-items: stretch;
+  min-height: 100dvh;
+}
+
+.main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Content never pushes the viewport wide: the rail scrolls on its own axis
+   and cards clip to their container. */
+#feed,
+.page {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* On mobile the sidebar hides and the tab bar takes over. */
+.side {
+  display: none;
+}
+
+/* -- Brand lockup ------------------------------------------------------- */
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--nav-ink);
+}
+
+.brand__mark {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+
+.brand__word {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  min-width: 0;
+}
+
+.brand__name {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  white-space: nowrap;
+}
+
+.brand__sub {
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nav-accent);
+  white-space: nowrap;
+}
+
+/* -- Sidebar row -------------------------------------------------------- */
+
+.navrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  color: var(--nav-ink);
+  text-decoration: none;
+  text-align: left;
+  transition: background-color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.navrow__label {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.navrow__count {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--nav-count-bg);
+  color: var(--nav-count-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .navrow:hover {
+    background: var(--nav-hover);
+  }
+}
+
+/* Instagram's active item: same ink, weight steps up, glyph turns solid. */
+.navrow[aria-current='page'] .navrow__label {
+  font-weight: 600;
+}
+
+/* -- Sidebar panel ------------------------------------------------------ */
+
+.side {
+  flex-direction: column;
+  flex: none;
+  width: var(--side-width, 252px);
+  padding: 16px 10px 14px;
+  background: var(--nav-surface);
+  border-right: 1px solid var(--nav-hairline);
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100dvh;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+/* The rail's hover label hangs outside the panel, so that panel can't clip. */
+.side--rail {
+  overflow: visible;
+}
+
+.side .brand {
+  padding: 8px 12px 18px;
+}
+
+.side nav {
+  flex: 1;
+  min-height: 0;
+}
+
+.side__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.side__group + .side__group {
+  margin-top: 14px;
+}
+
+.side__grouplabel {
+  padding: 4px 12px 6px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nav-ink-muted);
+}
+
+.side__foot {
+  margin-top: 10px;
+  border-top: 1px solid var(--nav-hairline);
+  border-radius: 0 0 12px 12px;
+}
+
+/* -- Icon rail (labels appear on hover) --------------------------------- */
+
+.side--rail {
+  width: 84px;
+  padding: 16px 10px;
+  align-items: center;
+  overflow: visible;
+}
+
+.side--rail .brand {
+  padding: 8px 0 18px;
+}
+
+.side--rail .side__list {
+  width: 100%;
+}
+
+/* The tooltip is positioned outside the 84px rail, so the rail lets it through
+   rather than clipping it at the panel edge. */
+.side--rail nav,
+.side--rail .side__list {
+  overflow: visible;
+}
+
+.navrow--rail {
+  justify-content: center;
+  padding: 12px 0;
+  gap: 0;
+  position: relative;
+}
+
+.navrow--rail .navrow__label {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  z-index: 50;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: var(--nav-surface);
+  border: 1px solid var(--nav-hairline);
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.6);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--nav-ink);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-6px, -50%);
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 140ms var(--ease);
+}
+
+.navrow--rail .navrow__count {
+  position: absolute;
+  top: 4px;
+  right: 50%;
+  margin-right: -20px;
+  min-width: 17px;
+  padding: 1px 4px;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--nav-surface);
+}
+
+.navrow--rail:hover .navrow__label,
+.navrow--rail:focus-visible .navrow__label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navrow--rail .navrow__label {
+    transition: none;
+  }
+}
+
+/* -- Mobile top bar ----------------------------------------------------- */
+
+.topbar {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 12px;
+  background: color-mix(in oklab, var(--page) 92%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.topbar--center {
+  justify-content: space-between;
+}
+
+.topbar--center .topbar__title {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.026em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.topbar--title .topbar__title {
+  flex: 1;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.024em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconbtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iconbtn:hover {
+    background: var(--nav-hover);
+  }
+}
+
+.iconbtn__dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--badge);
+  box-shadow: 0 0 0 2px var(--page);
+}
+
+/* -- Floating tab bar --------------------------------------------------- */
+
+.tabbar {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  right: 0;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  padding: 0 10px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tabbar__pill {
+  pointer-events: auto;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  width: min(100%, 420px);
+  height: 60px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--tabbar-surface);
+  border: 1px solid var(--tabbar-hairline);
+  box-shadow: var(--tabbar-shadow);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 46px;
+  border-radius: 999px;
+  color: var(--tab-ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.tab[aria-current='page'] {
+  color: var(--tab-ink-active);
+  background: var(--tab-active-bg);
+}
+
+.tab__label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1;
+}
+
+.tab[aria-current='page'] .tab__label {
+  font-weight: 600;
+}
+
+.tab__dot {
+  position: absolute;
+  top: 8px;
+  right: calc(50% - 18px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nav-accent);
+}
+
+/* -- Overflow popover --------------------------------------------------- */
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  min-width: 232px;
+  border-radius: 16px;
+  background: var(--nav-surface);
+  border: 1px solid var(--nav-hairline);
+  box-shadow: 0 18px 44px -22px rgba(18, 4, 4, 0.7);
+}
+
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--nav-ink);
+  text-decoration: none;
+  text-align: left;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu__item:hover {
+    background: var(--nav-hover);
+  }
+}
+
+.menu__item[aria-current='page'] .navrow__label {
+  font-weight: 600;
+}
+
+.menu__sep {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--nav-hairline);
+}
+
+/* -- Story rail --------------------------------------------------------- */
+
+.rail {
+  display: flex;
+  gap: 14px;
+  padding: 6px 14px 14px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.rail::-webkit-scrollbar {
+  display: none;
+}
+
+.rail__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  width: 68px;
+  text-decoration: none;
+}
+
+/* "Your story" — no ring, just the avatar with the plus chip on its corner. */
+.rail__ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--ring);
+}
+
+.rail__ring--none {
+  background: none;
+}
+
+.rail__ring--none .rail__inner {
+  box-shadow: none;
+  width: 64px;
+  height: 64px;
+}
+
+.rail__inner {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--page);
+  box-shadow: inset 0 0 0 2px var(--page);
+}
+
+.rail__inner [data-ic] {
+  width: 27px;
+  height: 27px;
+  color: var(--ink);
+}
+
+/* The ringless "Your story" avatar is a solid disc, like Instagram's. */
+.rail__ring--none .rail__inner [data-ic] {
+  width: 60px;
+  height: 60px;
+  color: var(--avatar-bg);
+}
+
+.rail__name {
+  max-width: 100%;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail__badge {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--nav-accent);
+  color: #230f0f;
+  box-shadow: 0 0 0 2px var(--page);
+}
+
+.rail__badge [data-ic] {
+  width: 14px;
+  height: 14px;
+}
+
+/* -- Story card --------------------------------------------------------- */
+
+.story {
+  margin: 0 14px 14px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.story__head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 14px;
+}
+
+.story__meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.story__kicker {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.story__title {
+  margin-top: 4px;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.022em;
+  color: var(--ink);
+}
+
+.story__body {
+  padding: 0 14px 16px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.story__avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--avatar-bg);
+  color: var(--avatar-ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.story__metrics {
+  display: flex;
+  gap: 10px;
+  padding: 0 14px 14px;
+}
+
+.metric {
+  flex: 1;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--metric-bg, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--border);
+}
+
+.metric__value {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.026em;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.metric__label {
+  margin-top: 5px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* -- Breakpoints -------------------------------------------------------- */
+
+/* Desktop: sidebar only. The mobile header and tab bar belong below 1024px. */
+.topbar {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .side {
+    display: flex;
+  }
+
+  .tabbar {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .topbar {
+    display: flex;
+  }
+}
+
+/* Under 1180px the labelled sidebar gives way to the rail, as Instagram's
+   does when the viewport can't hold the label column. */
+@media (min-width: 1024px) and (max-width: 1179px) {
+  .side:not(.side--rail) {
+    width: 84px;
+    align-items: center;
+  }
+
+  .side:not(.side--rail) .brand__word,
+  .side:not(.side--rail) .navrow__label,
+  .side:not(.side--rail) .side__grouplabel {
+    display: none;
+  }
+
+  .side:not(.side--rail) .brand {
+    padding: 8px 0 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* -- Utility ------------------------------------------------------------ */
+
+.mono {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

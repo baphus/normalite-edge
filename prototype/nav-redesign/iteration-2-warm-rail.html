@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Normalite EDGE — Nav concept 02, The Warm Rail</title>
+  <link rel="icon" type="image/svg+xml" href="assets/NormaliteEdgeLogo.svg">
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="assets/shell.css">
+  <style>
+    /* 02 · The Warm Rail — the same Instagram skeleton, but it lives in the
+       app's own warm palette instead of a black sidebar. Parchment surfaces,
+       maroon as the accent, gold only for counts. The sidebar keeps the
+       grouped mono eyebrows the current Sidebar.tsx has, so the section
+       hierarchy survives while the row anatomy goes Instagram.
+
+       Pick this if you want the Instagram shape but the screen still reads as
+       Normalite EDGE rather than a social client.
+
+       Differs from 01 in four ways:
+       1. Light warm surfaces — no black sidebar at all.
+       2. The active row gets a maroon rail + tinted pill (the app's existing
+          affordance) instead of Instagram's flat treatment.
+       3. Sidebar rows are grouped under mono eyebrows, not one flat list.
+       4. Maroon is the active accent; gold is reserved for counts. */
+
+    .concept--2 {
+      --page: #f7f4ee;
+      --card: #fffdf9;
+      --ink: #230f0f;
+      --muted: #7a675f;
+      --border: #e9ded2;
+
+      --nav-surface: #fffdf9;
+      --nav-ink: #230f0f;
+      --nav-ink-muted: #9a8880;
+      --nav-hover: #f1e8dc;
+      --nav-accent: #7a1e1e;
+      --nav-accent-soft: rgba(122, 30, 30, 0.1);
+      --nav-hairline: #e9ded2;
+      --nav-count-bg: #f6e3c0;
+      --nav-count-ink: #7a1e1e;
+
+      --badge: #c0392b;
+      --tabbar-surface: rgba(255, 253, 249, 0.92);
+      --tabbar-hairline: #e9ded2;
+      --tabbar-shadow: 0 14px 28px -14px rgba(90, 16, 16, 0.22);
+      --tab-ink: #8b7a72;
+      --tab-ink-active: #7a1e1e;
+      --tab-active-bg: rgba(122, 30, 30, 0.09);
+
+      --avatar-bg: #7a1e1e;
+      --avatar-ink: #ffffff;
+
+      --side-width: 264px;
+    }
+
+    .concept--2 .navrow[aria-current='page'] {
+      background: var(--nav-accent-soft);
+    }
+
+    .concept--2 .navrow[aria-current='page']::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 3px;
+      height: 22px;
+      margin-top: -11px;
+      border-radius: 0 3px 3px 0;
+      background: var(--nav-accent);
+    }
+
+    .concept--2 .navrow[aria-current='page'] [data-ic] {
+      color: var(--nav-accent);
+    }
+
+    .concept--2 .side__grouplabel {
+      color: #a3948c;
+    }
+
+    .concept--2 .topbar {
+      background: color-mix(in oklab, var(--page) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .concept--2 .iconbtn {
+      color: var(--ink);
+    }
+
+    .concept--2 .iconbtn:hover {
+      background: var(--nav-hover);
+    }
+
+    .concept--2 .canvas {
+      flex: 1;
+      margin: 16px 14px 96px;
+      border-radius: 16px;
+      border: 1px dashed rgba(122, 30, 30, 0.14);
+    }
+
+    @media (min-width: 1024px) {
+      .concept--2 .canvas {
+        margin: 20px 20px 20px;
+      }
+    }
+  </style>
+</head>
+<body class="concept--2">
+  <a class="sr-only" href="#canvas">Skip to content</a>
+
+  <div class="shell">
+    <aside id="side" class="side" data-guide="sidebar-nav"></aside>
+
+    <div class="main">
+      <div id="topbar"></div>
+      <main id="canvas" class="canvas" aria-hidden="true"></main>
+    </div>
+  </div>
+
+  <div id="tabbar"></div>
+
+  <script src="assets/icons.js"></script>
+  <script src="assets/nav-data.js"></script>
+  <script>
+    document.getElementById('side').innerHTML = NAV.sidebarGrouped();
+    document.getElementById('topbar').innerHTML = NAV.topbarCenter();
+    document.getElementById('tabbar').innerHTML = NAV.tabbar();
+    window.ic(document);
+  </script>
+</body>
+</html>

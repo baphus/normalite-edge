@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Normalite EDGE — Nav concept 04, Tab Bar Only</title>
+  <link rel="icon" type="image/svg+xml" href="assets/NormaliteEdgeLogo.svg">
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="assets/shell.css">
+  <style>
+    /* 04 · Tab Bar Only — what Instagram actually ships. No persistent
+       sidebar at any width: a top header carries the brand and the two
+       global actions, and one floating pill tab bar carries the five
+       destinations on every screen size.
+
+       This is the most literal reading of the reference. It also gives the
+       exam and study-session screens the full width, and it means one
+       navigation component to maintain instead of two.
+
+       Differs from 01–03 by deleting the sidebar entirely: the same tab pill
+       renders at 1440px and at 390px, centred in a max-width column. */
+
+    .concept--4 {
+      --page: #0f0b0b;
+      --card: #1a1414;
+      --ink: #ffffff;
+      --muted: rgba(255, 255, 255, 0.5);
+      --border: rgba(255, 255, 255, 0.075);
+
+      --nav-surface: #0a0808;
+      --nav-ink: #ffffff;
+      --nav-ink-muted: rgba(255, 255, 255, 0.5);
+      --nav-hover: rgba(255, 255, 255, 0.06);
+      --nav-accent: #f2b744;
+      --nav-hairline: rgba(255, 255, 255, 0.07);
+      --nav-count-bg: #f2b744;
+      --nav-count-ink: #230f0f;
+
+      --badge: #f2b744;
+      --tabbar-surface: rgba(14, 10, 10, 0.9);
+      --tabbar-hairline: rgba(255, 255, 255, 0.1);
+      --tabbar-shadow: 0 18px 38px -18px rgba(0, 0, 0, 0.95);
+      --tab-ink: rgba(255, 255, 255, 0.55);
+      --tab-ink-active: #ffffff;
+      --tab-active-bg: rgba(255, 255, 255, 0.09);
+
+      --avatar-bg: #7a1e1e;
+      --avatar-ink: #ffffff;
+    }
+
+    /* No sidebar at any width. */
+    .concept--4 .side {
+      display: none !important;
+    }
+
+    /* The header stays at every breakpoint — it is the only chrome that
+       carries the brand once the sidebar is gone. */
+    .concept--4 .topbar {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      height: 60px;
+      padding: 0 16px;
+    }
+
+    .concept--4 .topbar--center .topbar__title {
+      font-size: 24px;
+    }
+
+    /* The tab pill is always present, and gets a wider track on desktop so
+       the five labels aren't crammed into a phone-width strip. */
+    .concept--4 .tabbar {
+      display: flex;
+      padding: 0 16px;
+    }
+
+    .concept--4 .tabbar__pill {
+      width: min(100%, 560px);
+      height: 64px;
+      padding: 0 8px;
+    }
+
+    .concept--4 .tab {
+      height: 50px;
+      gap: 4px;
+    }
+
+    .concept--4 .tab__label {
+      font-size: 11px;
+    }
+
+    .concept--4 .tab__dot {
+      top: 9px;
+    }
+
+    .concept--4 .canvas {
+      flex: 1;
+      width: min(100%, 720px);
+      margin: 16px auto 104px;
+      border-radius: 16px;
+      border: 1px dashed rgba(255, 255, 255, 0.09);
+    }
+
+    @media (min-width: 1024px) {
+      .concept--4 .canvas {
+        margin: 24px auto 116px;
+      }
+
+      .concept--4 .tabbar {
+        bottom: max(22px, env(safe-area-inset-bottom));
+      }
+    }
+  </style>
+</head>
+<body class="concept--4">
+  <a class="sr-only" href="#canvas">Skip to content</a>
+
+  <div class="shell">
+    <div class="main">
+      <div id="topbar"></div>
+      <main id="canvas" class="canvas" aria-hidden="true"></main>
+    </div>
+  </div>
+
+  <div id="tabbar"></div>
+
+  <script src="assets/icons.js"></script>
+  <script src="assets/nav-data.js"></script>
+  <script>
+    document.getElementById('topbar').innerHTML = NAV.topbarCenter();
+    document.getElementById('tabbar').innerHTML = NAV.tabbar();
+    window.ic(document);
+  </script>
+</body>
+</html>
