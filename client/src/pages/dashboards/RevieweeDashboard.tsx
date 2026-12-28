@@ -14,17 +14,13 @@ import { RecentAttempts } from '@/components/dashboard/reviewee/RecentAttempts';
 import { useDailyQuestion } from '@/components/dashboard/reviewee/useDailyQuestion';
 import { Achievements } from '@/components/Achievements';
 import { useStreakContext } from '@/contexts/StreakContext';
+import { subjectLabel } from '@/lib/subjectLabel';
 import { StartStreakModal } from '@/components/StartStreakModal';
 import type { RevieweeStats } from '@/components/dashboard/reviewee/types';
 
 interface RevieweeDashboardProps {
     stats: RevieweeStats | null;
 }
-
-const getSubjectLabel = (raw: string | null | undefined): string | null => {
-    if (!raw || raw.toLowerCase() === 'general section') return null;
-    return raw;
-};
 
 const toLocalDateKey = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -109,7 +105,7 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
     // Study focus: the weakest subject from real mock averages, else the
     // published deck count.
     const subjectAverages = (stats?.averagesBySubject ?? []).filter(
-        (s) => getSubjectLabel(s.subject) !== null,
+        (s) => subjectLabel(s.subject) !== null,
     );
     const weakest = subjectAverages.reduce<(typeof subjectAverages)[number] | null>(
         (lowest, item) => (!lowest || item.average < lowest.average ? item : lowest),
@@ -275,7 +271,7 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                             <CardContent className="divide-y divide-slate-200 p-0">
                                 {upcomingExams.length > 0 ? (
                                     upcomingExams.slice(0, 5).map((exam) => {
-                                        const subject = getSubjectLabel(exam.subject);
+                                        const subject = subjectLabel(exam.subject);
                                         return (
                                             <Link
                                                 key={exam.id}

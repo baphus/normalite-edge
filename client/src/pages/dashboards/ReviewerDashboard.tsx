@@ -18,6 +18,7 @@ import {
     CalendarClock,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { subjectLabel } from '@/lib/subjectLabel';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -87,11 +88,7 @@ const normalizeStatus = (status: string) => {
     return toLabelCase(status);
 };
 
-const normalizeExamSubject = (value?: string | null) => {
-    const normalized = String(value || '').trim();
-    if (!normalized || normalized.toLowerCase() === 'general section') return 'Full Exam';
-    return normalized;
-};
+const normalizeExamSubject = (value?: string | null) => subjectLabel(value) ?? 'Full Exam';
 
 const statusBadgeClass = (status: string) => {
     if (['Published', 'Active', 'Live'].includes(status))
@@ -266,8 +263,7 @@ const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({ stats }) => {
         if (recentAttempts.length === 0) return [];
         const grouped: Record<string, { total: number; count: number }> = {};
         recentAttempts.forEach((a) => {
-            const raw = a.exam?.subject;
-            const subject = (!raw || raw.toLowerCase() === 'general section') ? 'Full Exam' : raw;
+            const subject = subjectLabel(a.exam?.subject) ?? 'Full Exam';
             if (!grouped[subject]) grouped[subject] = { total: 0, count: 0 };
             grouped[subject].total += a.percentage ?? 0;
             grouped[subject].count += 1;
@@ -689,11 +685,8 @@ const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({ stats }) => {
                                 recentAttempts.slice(0, 6).map((attempt, index) => {
                                     const pct = Math.round(attempt.percentage ?? 0);
                                     const rawSubject = attempt.exam?.subject;
-                                    const subjectLabel =
-                                        !rawSubject || rawSubject.toLowerCase() === 'general section'
-                                            ? null
-                                            : rawSubject;
-                                    const accent = subjectLabel ? subjectAccent(subjectLabel) : null;
+                                    const subject = subjectLabel(rawSubject);
+                                    const accent = subject ? subjectAccent(subject) : null;
                                     return (
                                         <div key={index} className="py-2 border-b border-gray-50 last:border-0">
                                             <div className="flex items-center gap-2">
@@ -716,9 +709,9 @@ const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({ stats }) => {
                                                 {attempt.exam?.title || 'N/A'}
                                             </p>
                                             <div className="flex items-center gap-1.5 mt-1">
-                                                {subjectLabel && accent && (
+                                                {subject && accent && (
                                                     <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold ${accent.bg} ${accent.text}`}>
-                                                        {subjectLabel}
+                                                        {subject}
                                                     </span>
                                                 )}
                                             </div>

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { StatusPill } from '@/components/manage/StatusPill';
 import { formatShortDate } from '@/lib/formatters';
+import { subjectLabel } from '@/lib/subjectLabel';
 import { SectionLabel } from './SectionLabel';
 import type { RecentAttempt } from './types';
 
@@ -14,11 +15,6 @@ interface RecentAttemptsProps {
     /** How many attempts to show before the "See all" affordance. Defaults to 3. */
     maxVisible?: number;
 }
-
-const subjectLabel = (raw: string | null | undefined): string | null => {
-    if (!raw || raw.toLowerCase() === 'general section') return null;
-    return raw;
-};
 
 /**
  * The most recent mock attempts. Status is conveyed by dot + text via

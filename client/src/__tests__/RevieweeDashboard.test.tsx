@@ -271,4 +271,74 @@ describe('RevieweeDashboard', () => {
         expect(cached?.questionId).toBe('q1');
         expect(cached?.result?.isCorrect).toBe(true);
     });
+
+    it('falls back to the exam title when the subject is the unnamed-section placeholder', async () => {
+        const question = {
+            questionId: 'q2',
+            examId: 'e2',
+            examTitle: 'LET Mock Exam',
+            // Exams created without named sections are seeded with this
+            // placeholder — it must never reach the daily-question subtitle.
+            subject: 'Main section',
+            questionText: 'Which principle guides curriculum sequencing?',
+            choices: { A: 'a', B: 'b', C: 'c', D: 'd' },
+        };
+
+        vi.mocked(api.get).mockImplementation((url: string) => {
+            if (url === '/dashboard/daily-question') return Promise.resolve({ data: { data: question } });
+            if (url === '/dashboard/achievements') return Promise.resolve({ data: { data: achievements } });
+            if (url === '/dashboard/stats') {
+                return Promise.resolve({ data: { data: { averagesBySubject: [] } } });
+            }
+            if (url === '/streak') {
+                return Promise.resolve({ data: { data: { currentStreak: 0, longestStreak: 0, activeDays: [], completedTotal: 0, lastActiveDate: null } } });
+            }
+            return Promise.resolve({ data: { data: [] } });
+        });
+
+        renderDashboard();
+
+        // The exam title stands in for the placeholder subject.
+        expect(await screen.findByText('LET Mock Exam')).toBeInTheDocument();
+        expect(screen.queryByText(/Main section/i)).not.toBeInTheDocument();
+    });
+
+    it('does not append "done" to the daily-question subtitle once answered', async () => {
+        const question = {
+            questionId: 'q3',
+            examId: 'e3',
+            examTitle: 'Mock Exam',
+            subject: 'Professional Education',
+            questionText: "Which assessment checks students' prior knowledge?",
+            choices: { A: 'Summative test', B: 'Diagnostic assessment', C: 'Performance task', D: 'Portfolio review' },
+        };
+
+        vi.mocked(api.get).mockImplementation((url: string) => {
+            if (url === '/dashboard/daily-question') return Promise.resolve({ data: { data: question } });
+            if (url === '/dashboard/achievements') return Promise.resolve({ data: { data: achievements } });
+            if (url === '/dashboard/stats') {
+                return Promise.resolve({ data: { data: { averagesBySubject: [] } } });
+            }
+            if (url === '/streak') {
+                return Promise.resolve({ data: { data: { currentStreak: 0, longestStreak: 0, activeDays: [], completedTotal: 0, lastActiveDate: null } } });
+            }
+            return Promise.resolve({ data: { data: [] } });
+        });
+        vi.mocked(api.post).mockResolvedValue({
+            data: { data: { selectedChoice: 'B', correctChoice: 'B', isCorrect: true } },
+        });
+
+        renderDashboard();
+        await screen.findByText(question.questionText);
+
+        fireEvent.click(screen.getByRole('button', { name: /answer now/i }));
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Diagnostic assessment' }));
+        await within(dialog).findByText(/Correct\./);
+
+        // The row's check mark already carries completion; the subtitle stays
+        // just the subject.
+        expect(screen.getByText('Professional Education')).toBeInTheDocument();
+        expect(screen.queryByText(/·\s*done/i)).not.toBeInTheDocument();
+    });
 });

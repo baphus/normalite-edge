@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { subjectLabel } from '@/lib/subjectLabel';
 import { cn } from '@/lib/utils';
 import type { DailyQuestionState } from './useDailyQuestion';
 
@@ -16,12 +17,19 @@ interface TodayPlanProps {
     headline: string;
 }
 
+/**
+ * What to show under "Daily question". The exam's subject is the useful line,
+ * but a seeded exam without named sections carries the server's placeholder
+ * ("Main section", "General section") — those say nothing, so fall back to the
+ * exam title.
+ *
+ * The row's own check mark already says it's done, so the subtitle never
+ * repeats "· done".
+ */
 const subjectOf = (daily: DailyQuestionState): string | null => {
     const question = daily.question;
     if (!question) return null;
-    const raw = question.subject;
-    if (raw && raw.toLowerCase() !== 'general section') return raw;
-    return question.examTitle || null;
+    return subjectLabel(question.subject) ?? (question.examTitle?.trim() || null);
 };
 
 const rowClass =
@@ -109,9 +117,7 @@ export const TodayPlan: React.FC<TodayPlanProps> = ({
     const dailySubtitle = daily.loading
         ? 'Loading today’s question…'
         : daily.question
-          ? dailyDone
-              ? `${subject ?? 'Today’s question'} · done`
-              : subject ?? 'Today’s question'
+          ? subject ?? 'Today’s question'
           : 'Not available today';
 
     const rings = [0, 1, 2, 3];
