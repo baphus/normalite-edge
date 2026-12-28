@@ -14,7 +14,7 @@ interface StatTilesProps {
  * Three headline stat tiles. Uses `MetricTile` so every tile owns the
  * design system's metric value role (24px, 600, tabular figures, 11px label).
  *
- * The streak is rendered separately by `StreakWidget`.
+ * The streak is rendered separately by `StreakTile`.
  */
 export const StatTiles: React.FC<StatTilesProps> = ({ totalMaterials, totalExamsTaken, average }) => (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="reviewee-stat-tiles">

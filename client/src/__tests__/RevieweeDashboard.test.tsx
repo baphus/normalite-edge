@@ -116,7 +116,7 @@ beforeEach(() => {
             return Promise.resolve({ data: { data: achievements } });
         }
         if (url === '/streak') {
-            return Promise.resolve({ data: { data: { currentStreak: 0, longestStreak: 0, activeDays: [], lastActiveDate: null } } });
+            return Promise.resolve({ data: { data: { currentStreak: 0, longestStreak: 0, activeDays: [], completedTotal: 0, lastActiveDate: null } } });
         }
         return Promise.resolve({ data: { data: [] } });
     });
@@ -237,7 +237,7 @@ describe('RevieweeDashboard', () => {
             }
             if (url === '/streak') {
                 return Promise.resolve({
-                    data: { data: { currentStreak: 4, longestStreak: 4, activeDays: [], lastActiveDate: null } },
+                    data: { data: { currentStreak: 4, longestStreak: 4, activeDays: [], completedTotal: 12, lastActiveDate: null } },
                 });
             }
             return Promise.resolve({ data: { data: [] } });

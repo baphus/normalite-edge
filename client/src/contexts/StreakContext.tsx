@@ -6,6 +6,8 @@ interface StreakData {
     currentStreak: number;
     longestStreak: number;
     activeDays: string[];
+    /** Lifetime count of completed activity days ("Pulses"). */
+    completedTotal?: number;
     lastActiveDate: string | null;
 }
 
@@ -13,6 +15,7 @@ interface StreakContextValue {
     streakCount: number;
     longestStreak: number;
     activeDays: string[];
+    completedTotal: number;
     loading: boolean;
     refetchStreak: () => Promise<void>;
     showCelebration: boolean;
@@ -104,6 +107,7 @@ export const StreakProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 streakCount: data?.currentStreak ?? 0,
                 longestStreak: data?.longestStreak ?? 0,
                 activeDays: data?.activeDays ?? [],
+                completedTotal: data?.completedTotal ?? 0,
                 loading,
                 refetchStreak,
                 showCelebration,

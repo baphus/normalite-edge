@@ -90,10 +90,15 @@ export class StreakService {
             return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
         });
 
+        // A "Pulse" is one completed activity day (one StreakDay row), so this
+        // is the lifetime count of distinct days the user kept their streak.
+        const completedTotal = await prisma.streakDay.count({ where: { userId } });
+
         return {
             currentStreak: streak?.currentStreak ?? 0,
             longestStreak: streak?.longestStreak ?? 0,
             activeDays,
+            completedTotal,
             lastActiveDate: streak?.lastActiveDate
                 ? `${streak.lastActiveDate.getUTCFullYear()}-${String(streak.lastActiveDate.getUTCMonth() + 1).padStart(2, '0')}-${String(streak.lastActiveDate.getUTCDate()).padStart(2, '0')}`
                 : null,

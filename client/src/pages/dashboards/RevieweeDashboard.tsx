@@ -46,7 +46,8 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
     const average = Math.round(Number(stats?.overallAverage ?? 0));
     const submittedCount = recentAttempts.filter((a) => a.status === 'SUBMITTED').length;
 
-    const { streakCount, activeDays, refetchStreak } = useStreakContext();
+    const { streakCount, longestStreak, activeDays, completedTotal, refetchStreak } =
+        useStreakContext();
     const daily = useDailyQuestion(refetchStreak);
     const navigate = useNavigate();
 
@@ -207,7 +208,7 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                         headline={headline}
                     />
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <ReadinessTile
                             average={average}
                             submittedCount={submittedCount}
@@ -215,6 +216,8 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                         />
                         <StreakTile
                             currentStreak={streakCount}
+                            longestStreak={longestStreak}
+                            completedTotal={completedTotal}
                             activeDays={activeDays}
                             onStartStreak={() => setStreakModalOpen(true)}
                         />
