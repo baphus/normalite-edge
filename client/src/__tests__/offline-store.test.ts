@@ -11,6 +11,8 @@ import {
     getCachedDashboardStats,
     cacheExamSnapshot,
     getExamSnapshot,
+    cacheUserProfile,
+    getCachedUserProfile,
     clearOfflineDataForUser,
     type DeckCache,
     type DeckProgress,
@@ -130,5 +132,19 @@ describe('offline-store', () => {
         await clearOfflineDataForUser('user-a');
         expect(await getExamSnapshot('user-a', 'result:att-1')).toBeUndefined();
         expect(await getExamSnapshot('user-a', 'attempts:exam-1')).toBeUndefined();
+    });
+
+    it('round-trips the cached profile per user and clears it on sign-out', async () => {
+        await cacheUserProfile('user-a', { id: 'user-a', role: 'REVIEWEE', status: 'ACTIVE' });
+
+        expect(await getCachedUserProfile('user-a')).toEqual({
+            id: 'user-a',
+            role: 'REVIEWEE',
+            status: 'ACTIVE',
+        });
+        expect(await getCachedUserProfile('user-b')).toBeUndefined();
+
+        await clearOfflineDataForUser('user-a');
+        expect(await getCachedUserProfile('user-a')).toBeUndefined();
     });
 });

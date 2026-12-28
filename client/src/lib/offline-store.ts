@@ -3,7 +3,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 /**
  * Offline study-material store (ticket #57).
  *
- * `normalite-offline` v3 owns five object stores:
+ * `normalite-offline` v4 owns six object stores:
  * - `decks`          — the last successful fetch of a study deck, questions included.
  * - `deck-progress`  — the local read-model of a reviewee's progress through a deck.
  * - `sync-queue`     — deck-progress records waiting to be pushed to the server
@@ -14,6 +14,8 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
  * - `exam-snapshots` — read-only copies of already-submitted exam results,
  *                      submitted-attempt lists and review data for offline viewing.
  *                      Never written for an in-progress attempt.
+ * - `profiles`       — the last server-verified profile per user, so a cold offline
+ *                      load can resolve the session without GET /auth/me.
  *
  * Everything user-owned is namespaced by account id. A shared browser must never
  * serve one account's deck (answers and rationales included) to the next; v1
@@ -112,16 +114,24 @@ export interface ExamSnapshot {
     cachedAt: number;
 }
 
+/** Last server-verified profile for one account. */
+export interface ProfileCache {
+    userId: string;
+    profile: Record<string, unknown>;
+    cachedAt: number;
+}
+
 interface OfflineStoreSchema extends DBSchema {
     decks: { key: string; value: StoredDeck };
     'deck-progress': { key: string; value: StoredDeckProgress };
     'sync-queue': { key: string; value: StoredQueuedProgress };
     'dashboard-stats': { key: string; value: DashboardStatsCache };
     'exam-snapshots': { key: string; value: ExamSnapshot };
+    profiles: { key: string; value: ProfileCache };
 }
 
 const DB_NAME = 'normalite-offline';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 const scopedKey = (userId: string, id: string) => `${userId}:${id}`;
 
@@ -149,6 +159,9 @@ export function openOfflineDB(): Promise<IDBPDatabase<OfflineStoreSchema>> {
             }
             if (!db.objectStoreNames.contains('exam-snapshots')) {
                 db.createObjectStore('exam-snapshots', { keyPath: 'cacheKey' });
+            }
+            if (!db.objectStoreNames.contains('profiles')) {
+                db.createObjectStore('profiles', { keyPath: 'userId' });
             }
         },
     });
@@ -237,6 +250,19 @@ export async function getExamSnapshot<T>(userId: string, key: string): Promise<T
     return record?.data as T | undefined;
 }
 
+/* ── Last known profile (offline cold start) ── */
+
+export async function cacheUserProfile(userId: string, profile: Record<string, unknown>): Promise<void> {
+    await withDB((db) =>
+        db.put('profiles', { userId, profile, cachedAt: Date.now() }),
+    );
+}
+
+export async function getCachedUserProfile(userId: string): Promise<Record<string, unknown> | undefined> {
+    const record = await withDB((db) => db.get('profiles', userId));
+    return record?.profile;
+}
+
 /**
  * Drop everything this account left on the device. Called on sign-out so a
  * shared browser cannot keep serving the previous user's material offline.
@@ -250,5 +276,6 @@ export async function clearOfflineDataForUser(userId: string): Promise<void> {
         await db.delete('sync-queue', range);
         await db.delete('dashboard-stats', userId);
         await db.delete('exam-snapshots', range);
+        await db.delete('profiles', userId);
     });
 }

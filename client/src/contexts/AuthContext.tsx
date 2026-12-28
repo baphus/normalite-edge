@@ -3,7 +3,11 @@ import { isAxiosError } from 'axios';
 import type { Session } from '@supabase/supabase-js';
 import api from '../lib/axios';
 import { supabase, OAUTH_REDIRECT_URL } from '../lib/supabase';
-import { clearOfflineDataForUser } from '../lib/offline-store';
+import {
+    cacheUserProfile,
+    clearOfflineDataForUser,
+    getCachedUserProfile,
+} from '../lib/offline-store';
 import { processQueue, setActiveSyncUser } from '../lib/offline-sync';
 import { queryClient } from '../lib/queryClient';
 import { formatUserDisplayName } from '../lib/formatUserDisplayName';
@@ -117,6 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [pending, setPending] = useState<PendingRegistration | null>(null);
     const [profileError, setProfileError] = useState<string | null>(null);
     const [profileResolved, setProfileResolved] = useState(false);
+    const profileFromCacheRef = useRef(false);
 
     // Sign-ins are recorded once per session so a re-render or a token refresh
     // does not produce duplicate audit entries.
@@ -169,6 +174,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setPending(null);
             setProfileError(null);
             setProfileResolved(true);
+            profileFromCacheRef.current = false;
             reportedSessionRef.current = null;
             return;
         }
@@ -177,10 +183,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const response = await api.get('/auth/me');
             const state = response.data.data;
             setProfileError(null);
+            profileFromCacheRef.current = false;
 
             if (state.profileComplete) {
-                setUser(normalizeUser(state.user as User));
+                const normalizedUser = normalizeUser(state.user as User);
+                setUser(normalizedUser);
                 setPending(null);
+                void cacheUserProfile(
+                    currentSession.user.id,
+                    normalizedUser as unknown as Record<string, unknown>,
+                ).catch(() => undefined);
 
                 // Authentication happens between the browser and Supabase, so
                 // the API never sees it. Reporting it here is what keeps LOGIN
@@ -202,6 +214,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 });
             }
         } catch (err) {
+            // Offline cold start: reuse this account's last server-verified
+            // profile so its cached read-only surfaces remain reachable.
+            if (isAxiosError(err) && !err.response && currentSession.user?.id) {
+                const cached = await getCachedUserProfile(currentSession.user.id).catch(() => undefined);
+                if (cached) {
+                    profileFromCacheRef.current = true;
+                    setUser(normalizeUser(cached as unknown as User));
+                    setPending(null);
+                    setProfileError(null);
+                    return;
+                }
+            }
+
+            profileFromCacheRef.current = false;
+
             // A disabled account or an unreachable API. Treat as no profile
             // rather than crashing the tree; the guards send them onward.
             // `profileError` is what stops the destination page from mistaking
@@ -227,6 +254,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             void loadProfile(session);
         });
     }, [sessionResolved, session, loadProfile]);
+
+    // A cached offline profile must be re-verified once the network returns;
+    // otherwise a stale role or disabled account can last for the whole tab.
+    useEffect(() => {
+        if (!session) return;
+        const handleOnline = () => {
+            if (profileFromCacheRef.current) void loadProfile(session);
+        };
+        window.addEventListener('online', handleOnline);
+        return () => window.removeEventListener('online', handleOnline);
+    }, [session, loadProfile]);
 
     // Only the signed-in account may flush its offline queue. Kicking a flush
     // here also drains anything parked while the previous account was leaving.
@@ -290,7 +328,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, [userId]);
 
     const updateUser = useCallback((userData: User) => {
-        setUser(normalizeUser(userData));
+        const normalizedUser = normalizeUser(userData);
+        setUser(normalizedUser);
+        void cacheUserProfile(
+            normalizedUser.id,
+            normalizedUser as unknown as Record<string, unknown>,
+        ).catch(() => undefined);
     }, []);
 
     const resolved = sessionResolved && profileResolved;
