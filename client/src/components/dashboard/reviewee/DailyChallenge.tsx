@@ -37,8 +37,25 @@ export const DailyChallenge: React.FC<DailyChallengeProps> = ({ daily, streakCou
                 className="rounded-[20px] border border-flow-border bg-white p-3 shadow-none"
             >
                 <div className="flex items-center gap-2">
-                    <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[9px] bg-flow-gold-soft text-primary">
-                        <Zap className="h-[15px] w-[15px]" aria-hidden="true" />
+                    <span
+                        className={cn(
+                            'inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[9px]',
+                            result
+                                ? result.isCorrect
+                                    ? 'bg-[#EAF4EC] text-[#1B4B31]'
+                                    : 'bg-[#FBECEA] text-[#7A1D16]'
+                                : 'bg-flow-gold-soft text-primary',
+                        )}
+                    >
+                        {result ? (
+                            result.isCorrect ? (
+                                <CheckCircle2 className="h-[15px] w-[15px]" aria-hidden="true" />
+                            ) : (
+                                <XCircle className="h-[15px] w-[15px]" aria-hidden="true" />
+                            )
+                        ) : (
+                            <Zap className="h-[15px] w-[15px]" aria-hidden="true" />
+                        )}
                     </span>
                     <p className="text-[13px] font-semibold leading-tight text-flow-ink">
                         Daily question
@@ -46,10 +63,8 @@ export const DailyChallenge: React.FC<DailyChallengeProps> = ({ daily, streakCou
                     {result && (
                         <span
                             className={cn(
-                                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold leading-none',
-                                result.isCorrect
-                                    ? 'bg-[#EAF4EC] text-[#1B4B31]'
-                                    : 'bg-[#FBECEA] text-[#7A1D16]',
+                                'inline-flex items-center gap-1 text-xs font-semibold leading-none',
+                                result.isCorrect ? 'text-[#1B4B31]' : 'text-[#7A1D16]',
                             )}
                         >
                             {result.isCorrect ? (
@@ -78,22 +93,26 @@ export const DailyChallenge: React.FC<DailyChallengeProps> = ({ daily, streakCou
                     </p>
                 )}
 
-                {question && (
+                {question && result ? (
+                    <button
+                        type="button"
+                        onClick={openSheet}
+                        className="press ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    >
+                        See why
+                        <ArrowRight className="h-[14px] w-[14px]" aria-hidden="true" />
+                    </button>
+                ) : question ? (
                     <button
                         type="button"
                         onClick={openSheet}
                         disabled={loading}
-                        className={cn(
-                            'press flex h-9 items-center justify-center gap-2 rounded-full text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60',
-                            result
-                                ? 'border border-flow-border bg-white px-4 text-flow-ink hover:border-primary/30'
-                                : 'ml-auto bg-primary px-4 text-white',
-                        )}
+                        className="press ml-auto flex h-9 items-center justify-center gap-2 rounded-full bg-primary px-4 text-[13px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60"
                     >
-                        {result ? 'View result' : 'Answer now'}
+                        Answer now
                         <ArrowRight className="h-[15px] w-[15px]" aria-hidden="true" />
                     </button>
-                )}
+                ) : null}
             </Card>
 
             {question && (
