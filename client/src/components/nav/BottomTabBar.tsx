@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 
 const tabs = [
     { label: 'Study', icon: BookOpen, to: '/study' },
-    { label: 'Exam', icon: FileText, to: '/exams' },
+    { label: 'Exams', icon: FileText, to: '/exams' },
     { label: 'Home', icon: Home, to: '/dashboard' },
     { label: 'Calendar', icon: CalendarDays, to: '/calendar' },
     { label: 'Profile', icon: User, to: '/profile' },
@@ -20,9 +20,15 @@ const isTabActive = (to: string, pathname: string) =>
     to === '/dashboard' ? pathname === '/dashboard' : pathname === to || pathname.startsWith(`${to}/`);
 
 /**
- * Floating dark bottom pill for mobile (below lg). The active tab grows into a
- * gold pill showing icon + label; inactive tabs stay icon-only. A shared
- * layoutId slides the pill between tabs while the label swaps.
+ * Instagram's mobile tab pill, in the app's warm palette.
+ *
+ * Every tab keeps its glyph *and* its label at all times — that is what
+ * Instagram actually ships, and it means a destination is never a mystery
+ * glyph. The active tab gets a tinted pill behind it and a solid glyph; the
+ * pill slides between tabs on a shared layoutId so the eye can follow it.
+ *
+ * The pill floats clear of the home indicator (`env(safe-area-inset-bottom)`),
+ * and every tab is a 44px+ hit target.
  */
 const BottomTabBar: React.FC = () => {
     const { pathname } = useLocation();
@@ -31,9 +37,9 @@ const BottomTabBar: React.FC = () => {
     return (
         <nav
             aria-label="Primary navigation"
-            className="fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 lg:hidden"
+            className="fixed inset-x-0 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 px-2.5 lg:hidden"
         >
-            <div className="mx-auto grid h-[54px] max-w-xl grid-cols-5 items-center rounded-[27px] bg-[#230f0f] px-2 shadow-[0_14px_26px_-12px_rgba(35,15,16,0.6)]">
+            <div className="mx-auto grid h-[60px] max-w-[420px] grid-cols-5 items-center rounded-full border border-flow-border bg-flow-card/92 px-1.5 shadow-[0_14px_28px_-14px_rgba(90,16,16,0.22)] backdrop-blur-xl backdrop-saturate-150">
                 {tabs.map((tab) => {
                     const active = isTabActive(tab.to, pathname);
                     const Icon = tab.icon;
@@ -51,50 +57,45 @@ const BottomTabBar: React.FC = () => {
                         >
                             <span
                                 className={cn(
-                                    'relative flex h-[38px] items-center justify-center rounded-[19px]',
-                                    active ? 'min-w-[82px] px-3' : 'w-11',
-                                    'group-focus-visible:ring-2 group-focus-visible:ring-[#F2B744] group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[#230f0f]',
+                                    'relative flex h-[46px] w-full items-center justify-center rounded-full',
+                                    'transition-[transform,background-color] duration-150 ease-out',
+                                    'group-active:scale-[0.94]',
+                                    'group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-flow-card',
+                                    reducedMotion && 'group-active:scale-100',
                                 )}
                             >
                                 {active && (
                                     <motion.span
                                         layoutId="bottom-tab-pill"
-                                        className="absolute inset-0 rounded-[19px] bg-[#F2B744]"
+                                        className="absolute inset-0 rounded-full bg-primary/10"
                                         transition={
                                             reducedMotion
                                                 ? { duration: 0 }
-                                                : { type: 'spring', stiffness: 380, damping: 32, mass: 0.7 }
+                                                : { type: 'spring', stiffness: 420, damping: 34, mass: 0.7 }
                                         }
                                     />
                                 )}
                                 <span
                                     className={cn(
-                                        'relative z-10 flex items-center justify-center',
-                                        active ? 'gap-1.5 text-[#230f0f]' : 'text-[#C4B0A6]',
+                                        'relative z-10 flex flex-col items-center justify-center gap-[3px]',
+                                        active ? 'text-primary' : 'text-flow-muted',
                                     )}
                                 >
                                     <Icon
                                         aria-hidden="true"
-                                        className={cn(
-                                            'shrink-0',
-                                            active ? 'h-[17px] w-[17px]' : 'h-[18px] w-[18px]',
-                                        )}
-                                        strokeWidth={active ? 2.25 : 2}
+                                        className="h-[21px] w-[21px] shrink-0 transition-colors duration-150"
+                                        strokeWidth={active ? 2.25 : 1.9}
+                                        fill={active ? 'currentColor' : 'none'}
+                                        fillOpacity={active ? 0.28 : 0}
                                     />
-                                    {active && (
-                                        <motion.span
-                                            initial={reducedMotion ? false : { opacity: 0 }}
-                                            animate={{ opacity: 1 }}
-                                            transition={
-                                                reducedMotion
-                                                    ? { duration: 0 }
-                                                    : { duration: 0.15, delay: 0.06 }
-                                            }
-                                            className="whitespace-nowrap text-xs font-semibold leading-none"
-                                        >
-                                            {tab.label}
-                                        </motion.span>
-                                    )}
+                                    <span
+                                        className={cn(
+                                            'text-[10px] leading-none tracking-[-0.005em] transition-colors duration-150',
+                                            active ? 'font-semibold' : 'font-medium',
+                                        )}
+                                    >
+                                        {tab.label}
+                                    </span>
                                 </span>
                             </span>
                         </Link>

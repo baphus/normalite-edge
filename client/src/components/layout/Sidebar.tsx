@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import { NavLink, Link, useLocation } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
     LayoutDashboard,
     BookOpen,
@@ -14,13 +15,13 @@ import {
     GraduationCap,
     Building2,
     Tags,
-    User,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotifications } from '@/contexts/NotificationContext';
+import { useMotionPreference } from '@/contexts/MotionContext';
 import { formatUserDisplayName } from '@/lib/formatUserDisplayName';
+import { preloadRoute } from '@/lib/routePrefetch';
 import { cn } from '@/lib/utils';
-import { NavItem } from '@/components/nav/NavPrimitives';
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
 
@@ -62,14 +63,19 @@ const navGroups: NavGroup[] = [
         ],
     },
     {
-        label: 'Profile',
+        label: 'Campus',
         roles: ['REVIEWEE'],
         items: [
-            { name: 'Profile', href: '/profile', icon: User, roles: ['REVIEWEE'] },
             { name: 'Calendar', href: '/calendar', icon: CalendarDays, roles: ['REVIEWEE'] },
             { name: 'Conferences', href: '/conferences', icon: Video, roles: ['REVIEWEE'] },
-            { name: 'Settings', href: '/settings', icon: Settings, roles: ['REVIEWEE'] },
+        ],
+    },
+    {
+        label: 'Account',
+        roles: ['REVIEWEE'],
+        items: [
             { name: 'Notifications', href: '/notifications', icon: Bell, roles: ['REVIEWEE'] },
+            { name: 'Settings', href: '/settings', icon: Settings, roles: ['REVIEWEE'] },
         ],
     },
     {
@@ -104,6 +110,94 @@ const navGroups: NavGroup[] = [
     },
 ];
 
+/* ─── Row ───────────────────────────────────────────────────────────── */
+
+interface SidebarRowProps {
+    to: string;
+    icon: React.ElementType;
+    label: string;
+    count?: number;
+    onNavigate?: () => void;
+}
+
+/**
+ * One destination. Instagram's row anatomy in the app's warm palette:
+ * 24px glyph, 15px label, 48px row. The active row takes a maroon edge rail
+ * and a tinted pill, with the glyph turning solid — the glyph's `fill` is
+ * what carries the state, exactly as the reference does it.
+ *
+ * The rail is a pseudo-element so the row needs no extra DOM, and the pill
+ * fades in over 150ms — inside the 120-180ms press/hover window, never the
+ * slow end of the scale.
+ */
+const SidebarRow: React.FC<SidebarRowProps> = ({
+    to,
+    icon: Icon,
+    label,
+    count,
+    onNavigate,
+}) => {
+    const { reducedMotion } = useMotionPreference();
+
+    return (
+        <NavLink
+            to={to}
+            data-guide-nav={to}
+            onMouseEnter={() => preloadRoute(to)}
+            onFocus={() => preloadRoute(to)}
+            onTouchStart={() => preloadRoute(to)}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+                cn(
+                    'group relative flex min-h-12 w-full items-center gap-4 rounded-xl px-3 py-2.5',
+                    'text-[15px] font-medium tracking-[-0.012em]',
+                    'transition-colors duration-150 ease-out',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-flow-card',
+                    'active:scale-[0.985]',
+                    reducedMotion && 'active:scale-100',
+                    isActive
+                        ? 'bg-primary/10 text-primary'
+                        : 'text-flow-ink hover:bg-[#f1e8dc]',
+                )
+            }
+        >
+            {({ isActive }) => (
+                <>
+                    {/* Active edge rail — pseudo-element rather than a node. */}
+                    <span
+                        aria-hidden="true"
+                        className={cn(
+                            'absolute left-0 top-1/2 h-[22px] w-[3px] -translate-y-1/2 rounded-r-[3px] bg-primary',
+                            'origin-center transition-[opacity,transform] duration-150 ease-out',
+                            isActive
+                                ? 'opacity-100 scale-y-100'
+                                : 'opacity-0 scale-y-50 group-hover:opacity-0',
+                        )}
+                    />
+                    <Icon
+                        aria-hidden="true"
+                        className={cn(
+                            'relative z-10 h-6 w-6 shrink-0 transition-colors duration-150 ease-out',
+                            isActive ? 'text-primary' : 'text-flow-ink/70 group-hover:text-flow-ink',
+                        )}
+                        strokeWidth={isActive ? 2.25 : 1.9}
+                        fill={isActive ? 'currentColor' : 'none'}
+                        fillOpacity={isActive ? 0.28 : 0}
+                    />
+                    <span className={cn('min-w-0 flex-1 truncate', isActive && 'font-semibold')}>
+                        {label}
+                    </span>
+                    {count ? (
+                        <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-flow-gold-soft px-1.5 text-[11.5px] font-semibold tabular-nums text-primary">
+                            {count > 99 ? '99+' : count}
+                        </span>
+                    ) : null}
+                </>
+            )}
+        </NavLink>
+    );
+};
+
 /* ─── Component ─────────────────────────────────────────────────────── */
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -113,6 +207,8 @@ const Sidebar: React.FC<SidebarProps> = ({
 }) => {
     const { user, logout } = useAuth();
     const { unreadCount } = useNotifications();
+    const { pathname } = useLocation();
+    const { reducedMotion } = useMotionPreference();
     const [imgError, setImgError] = useState(false);
     const normalizedRole = (user?.role || '').trim().toUpperCase();
 
@@ -164,121 +260,157 @@ const Sidebar: React.FC<SidebarProps> = ({
         return { lineOne: normalizedRole, lineTwo: '' };
     }, [user, normalizedRole]);
 
+    const profileActive = pathname === '/profile' || pathname.startsWith('/profile/');
+
     return (
         <aside
             data-guide="sidebar-nav"
             className={cn(
-                'flex flex-col border-r border-slate-200 dark:border-white/6 bg-white dark:bg-[#0d0f14]',
+                'flex flex-col bg-flow-card text-flow-ink border-r border-flow-border',
                 isMobile
                     ? 'fixed inset-y-0 left-0 z-50 h-dvh w-72 max-w-[86vw] shrink-0 shadow-2xl transition-transform duration-200 ease-out lg:hidden'
-                    : 'sticky top-0 h-dvh w-64 shrink-0 self-start',
+                    : 'sticky top-0 h-dvh w-[264px] shrink-0 self-start',
                 isMobile && (isOpen ? 'translate-x-0' : '-translate-x-full')
             )}
         >
             {/* ── Brand ── */}
             <Link
                 to="/dashboard"
-                className="flex items-center gap-2.5 px-4 h-12 border-b border-slate-200 dark:border-white/6 shrink-0 hover:opacity-80 transition-opacity"
+                className="flex items-center gap-2.5 px-5 pb-5 pt-5 shrink-0 transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-flow-card"
                 onClick={() => {
                     if (isMobile) onClose?.();
                 }}
             >
                 <img
                     src="/NormaliteEdgeLogo.svg"
-                    alt="Normalite EDGE logo"
-                    className="h-6 w-6 shrink-0"
+                    alt=""
+                    className="h-8 w-8 shrink-0"
                 />
-                <span className="text-[13px] font-semibold text-slate-900 dark:text-white tracking-tight truncate">
-                    Normalite EDGE
+                <span className="flex min-w-0 flex-col leading-[1.05]">
+                    <span className="truncate font-serif text-[19px] font-semibold tracking-[-0.022em] text-flow-ink">
+                        Normalite EDGE
+                    </span>
+                    <span className="mt-0.5 truncate font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-primary">
+                        LET Review
+                    </span>
                 </span>
             </Link>
 
             {/* ── Nav ── */}
-            <nav className="flex-1 overflow-y-auto px-2 py-2 space-y-3">
-                {visibleGroups.map((group) => (
-                    <div key={group.label}>
-                        <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/40 select-none">
+            <nav className="flex-1 overflow-y-auto px-2.5 pb-2">
+                {visibleGroups.map((group, index) => (
+                    <motion.div
+                        key={group.label}
+                        initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={
+                            reducedMotion
+                                ? { duration: 0 }
+                                : { duration: 0.22, ease: [0.2, 0.8, 0.2, 1], delay: index * 0.03 }
+                        }
+                        className={index > 0 ? 'mt-3.5' : undefined}
+                    >
+                        <p className="select-none px-3 pb-1.5 pt-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-flow-muted/70">
                             {group.label}
                         </p>
-                        <div className="space-y-0.5">
+                        <div className="flex flex-col gap-0.5">
                             {group.items.map((item) => (
-                                <NavItem
+                                <SidebarRow
                                     key={item.href}
                                     to={item.href}
                                     icon={item.icon}
                                     label={item.name}
-                                    direction="vertical"
-                                    onClick={() => {
+                                    count={
+                                        item.href === '/notifications' && unreadCount > 0
+                                            ? unreadCount
+                                            : undefined
+                                    }
+                                    onNavigate={() => {
                                         if (isMobile) onClose?.();
                                     }}
-                                    data-guide-nav={item.href}
-                                    badge={
-                                        item.href === '/notifications' && unreadCount > 0 ? (
-                                            <span className="ml-auto flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-white">
-                                                {unreadCount > 99 ? '99+' : unreadCount}
-                                            </span>
-                                        ) : undefined
-                                    }
                                 />
                             ))}
                         </div>
-                    </div>
+                    </motion.div>
                 ))}
             </nav>
 
-            {/* ── Profile footer ── */}
-            <div className="shrink-0 border-t border-slate-200 dark:border-white/6 p-3 space-y-2">
+            {/* ── Account footer ── */}
+            <div className="shrink-0 border-t border-flow-border p-2.5">
                 <NavLink
                     to="/profile"
                     data-guide="profile-entry"
+                    onMouseEnter={() => preloadRoute('/profile')}
+                    onFocus={() => preloadRoute('/profile')}
                     onClick={() => {
                         if (isMobile) onClose?.();
                     }}
-                    className={({ isActive }) =>
-                        cn(
-                            'flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors w-full',
-                            isActive
-                                ? 'bg-slate-100 dark:bg-white/10'
-                                : 'hover:bg-slate-50 dark:hover:bg-white/6'
-                        )
-                    }
+                    className={cn(
+                        'relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5',
+                        'transition-colors duration-150 ease-out active:scale-[0.985]',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-flow-card',
+                        reducedMotion && 'active:scale-100',
+                        profileActive ? 'bg-primary/10' : 'hover:bg-[#f1e8dc]',
+                    )}
                 >
+                    {profileActive && (
+                        <span
+                            aria-hidden="true"
+                            className="absolute left-0 top-1/2 h-[22px] w-[3px] -translate-y-1/2 rounded-r-[3px] bg-primary"
+                        />
+                    )}
                     {user?.picture && !imgError ? (
                         <img
                             src={user.picture}
-                            alt="Profile"
-                            className="mt-0.5 h-9 w-9 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/20 shrink-0"
+                            alt=""
+                            className={cn(
+                                'h-9 w-9 shrink-0 rounded-full object-cover',
+                                profileActive ? 'ring-2 ring-primary/40' : 'ring-1 ring-flow-border',
+                            )}
                             onError={() => setImgError(true)}
                         />
                     ) : (
-                        <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-white shrink-0">
+                        <div
+                            className={cn(
+                                'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-white',
+                                profileActive && 'ring-2 ring-primary/40',
+                            )}
+                        >
                             {userInitials}
                         </div>
                     )}
                     <div className="min-w-0 flex-1 space-y-0.5">
-                        <p className="truncate text-[12px] font-semibold leading-tight text-slate-900 dark:text-white/95">
+                        <p
+                            className={cn(
+                                'truncate text-[12.5px] leading-tight',
+                                profileActive
+                                    ? 'font-semibold text-primary'
+                                    : 'font-semibold text-flow-ink',
+                            )}
+                        >
                             {displayName}
                         </p>
                         {profileMeta.lineOne && (
-                            <p className="truncate text-xs font-medium leading-tight text-slate-500 dark:text-white/55">
+                            <p className="truncate text-[11.5px] font-medium leading-tight text-flow-muted">
                                 {profileMeta.lineOne}
                             </p>
                         )}
                         {profileMeta.lineTwo && (
-                            <p className="line-clamp-2 text-xs font-medium leading-tight text-slate-500 dark:text-white/40">
+                            <p className="line-clamp-2 text-[11.5px] font-medium leading-tight text-flow-muted/75">
                                 {profileMeta.lineTwo}
                             </p>
                         )}
                     </div>
                 </NavLink>
                 <button
+                    type="button"
                     onClick={() => {
                         if (isMobile) onClose?.();
                         logout();
                     }}
-                    className="flex h-8 w-full items-center gap-2.5 rounded-lg px-3 text-[12px] font-medium text-slate-500 dark:text-white/45 transition-colors hover:bg-red-50 dark:hover:bg-white/4 hover:text-red-500 dark:hover:text-red-400"
+                    className="mt-1 flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-[12.5px] font-medium text-flow-muted transition-colors duration-150 hover:bg-red-50 hover:text-red-600 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-flow-card"
                 >
-                    <LogOut className="h-3.5 w-3.5 shrink-0" />
+                    <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                     Sign out
                 </button>
             </div>

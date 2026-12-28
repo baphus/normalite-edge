@@ -14,18 +14,21 @@ const renderBar = (path: string) =>
     );
 
 describe('BottomTabBar', () => {
-    it('shows the active tab label inside its pill and keeps inactive tabs icon-only', () => {
+    it('keeps every tab label visible and marks the active one', () => {
         renderBar('/dashboard');
 
         const home = screen.getByRole('link', { name: 'Home' });
         expect(home).toHaveAttribute('aria-current', 'page');
-        expect(screen.getByText('Home')).toBeInTheDocument();
 
-        // Inactive tabs keep their accessible name but no visible label.
+        // Instagram's tab bar labels every destination, not just the active
+        // one — a glyph alone leaves the user guessing.
+        expect(screen.getByText('Home')).toBeInTheDocument();
+        expect(screen.getByText('Study')).toBeInTheDocument();
+        expect(screen.getByText('Calendar')).toBeInTheDocument();
+
+        // Inactive tabs are labelled but not current.
         const study = screen.getByRole('link', { name: 'Study' });
         expect(study).not.toHaveAttribute('aria-current');
-        expect(screen.queryByText('Study')).not.toBeInTheDocument();
-        expect(screen.queryByText('Calendar')).not.toBeInTheDocument();
 
         // Five equal destinations survive in the redesigned bar.
         expect(screen.getAllByRole('link')).toHaveLength(5);
@@ -35,7 +38,6 @@ describe('BottomTabBar', () => {
         renderBar('/study/deck-1');
 
         expect(screen.getByRole('link', { name: 'Study' })).toHaveAttribute('aria-current', 'page');
-        expect(screen.getByText('Study')).toBeInTheDocument();
-        expect(screen.queryByText('Home')).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
     });
 });

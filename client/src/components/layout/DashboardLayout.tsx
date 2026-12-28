@@ -5,6 +5,7 @@ import { preloadRoute } from '@/lib/routePrefetch';
 import { AnimatePresence, motion } from 'motion/react';
 import Sidebar from './Sidebar';
 import BottomTabBar from '@/components/nav/BottomTabBar';
+import MobileTopBar from '@/components/nav/MobileTopBar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMotionPreference } from '@/contexts/MotionContext';
 import { cn } from '@/lib/utils';
@@ -14,7 +15,6 @@ const DashboardLayout: React.FC = () => {
     const location = useLocation();
     const { reducedMotion: shouldReduceMotion } = useMotionPreference();
     const showBottomBar = user?.role === 'REVIEWEE';
-    const isRevieweeDashboard = showBottomBar && location.pathname === '/dashboard';
 
     // Warm the two primary destinations once the shell is idle so the first
     // tap on mobile (no hover) still navigates without waiting on a chunk.
@@ -36,14 +36,17 @@ const DashboardLayout: React.FC = () => {
     }, [user?.id, user?.role]);
 
     return (
-        <div className="flex h-dvh items-stretch overflow-hidden bg-slate-50 dark:bg-slate-900 font-lexend">
+        <div className="flex h-dvh items-stretch overflow-hidden bg-flow-bg font-lexend">
             {/* ── Desktop sidebar (lg+) ── */}
             <div className="hidden lg:flex">
                 <Sidebar />
             </div>
 
             {/* ── Main content ── */}
-            <main className={cn("min-w-0 flex-1 overflow-x-hidden overflow-y-auto", isRevieweeDashboard && "bg-flow-bg dark:bg-slate-900", showBottomBar && "pb-[calc(5.5rem+env(safe-area-inset-bottom))]")}>
+            <main className={cn("min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-flow-bg", showBottomBar && "pb-[calc(5.5rem+env(safe-area-inset-bottom))]")}>
+
+                {/* ── Mobile top bar (below lg) ── */}
+                <MobileTopBar />
 
                 {/* Page content with transition */}
                 <div
