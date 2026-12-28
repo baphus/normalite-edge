@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { catchAsync } from '../utils/catchAsync';
 import { ApiResponse } from '../utils/ApiResponse';
 import { dashboardService } from '../services/dashboard.service';
+import { achievementService } from '../services/achievements.service';
 
 export const dashboardController = {
     getStats: catchAsync(async (req: Request, res: Response) => {
@@ -44,6 +45,11 @@ export const dashboardController = {
         ApiResponse.success(res, result);
     }),
     
+    getAchievements: catchAsync(async (req: Request, res: Response) => {
+        const achievements = await achievementService.getRevieweeAchievements(req.user!.userId);
+        ApiResponse.success(res, achievements);
+    }),
+
     getRevieweeProfilePerformance: catchAsync(async (req: Request, res: Response) => {
         const stats = await dashboardService.getRevieweeProfilePerformance(req.user!.userId);
         ApiResponse.success(res, stats);

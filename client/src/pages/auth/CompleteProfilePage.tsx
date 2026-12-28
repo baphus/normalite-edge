@@ -1,12 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { isAxiosError } from 'axios';
-import { AlertCircle, ArrowRight, Camera, UserRound } from 'lucide-react';
+import { AlertCircle, ArrowRight, UserRound } from 'lucide-react';
 import api from '@/lib/axios';
-import { MAX_IMAGE_BYTES, uploadProfilePictureBeforeRegistration } from '@/lib/upload';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,7 +21,8 @@ import {
     type ProfileRole,
 } from '@/lib/profileForm';
 import AuthLayout from '@/components/marketing/AuthLayout';
-import ImageCropDialog from '@/components/ui/image-crop-dialog';
+import { ProfilePhotoField } from './ProfilePhotoField';
+import { RevieweeProfileSetup } from './RevieweeProfileSetup';
 
 type Option = { id: string; name: string; code?: string | null };
 
@@ -88,11 +88,6 @@ const ProfileForm: React.FC<{
      * server-side fallback apply the default, already validated.
      */
     const [uploadedPicture, setUploadedPicture] = useState<string>('');
-    const [isUploadingPicture, setIsUploadingPicture] = useState(false);
-    const [imgError, setImgError] = useState(false);
-    const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
-    const [showCropDialog, setShowCropDialog] = useState(false);
-    const profileImageInputRef = useRef<HTMLInputElement>(null);
 
     const {
         register,
@@ -118,48 +113,6 @@ const ProfileForm: React.FC<{
     useEffect(() => {
         if (campusesQuery.isError) setError('Unable to load campuses. Please refresh and try again.');
     }, [campusesQuery.isError]);
-
-    const handleProfilePictureSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-
-        if (!file.type.startsWith('image/')) {
-            setError('Please select an image file.');
-            return;
-        }
-
-        const maxFileSizeInBytes = MAX_IMAGE_BYTES;
-        if (file.size > maxFileSizeInBytes) {
-            setError('Image must be 1.5MB or smaller.');
-            return;
-        }
-
-        // Read the file and show crop dialog
-        const reader = new FileReader();
-        reader.onload = () => {
-            setCropImageSrc(reader.result as string);
-            setShowCropDialog(true);
-        };
-        reader.readAsDataURL(file);
-
-        // Reset the input so the same file can be selected again
-        event.target.value = '';
-    };
-
-    const handleCropComplete = async (croppedBlob: Blob) => {
-        try {
-            setIsUploadingPicture(true);
-            const file = new File([croppedBlob], 'profile-pic.jpg', { type: 'image/jpeg' });
-            const secureUrl = await uploadProfilePictureBeforeRegistration(file);
-            setUploadedPicture(secureUrl);
-            setImgError(false);
-        } catch {
-            setError('Failed to upload profile picture. Please try again.');
-        } finally {
-            setIsUploadingPicture(false);
-            setCropImageSrc(null);
-        }
-    };
 
     const onSubmit = async (data: ProfileFormValues) => {
         setSubmitting(true);
@@ -207,10 +160,6 @@ const ProfileForm: React.FC<{
     // eslint-disable-next-line react-hooks/incompatible-library
     const suffixValue = watch('suffix');
 
-    // The upload wins over the suggestion; `imgError` covers a suggested URL
-    // that no longer resolves, falling back to the placeholder icon.
-    const displayPicture = uploadedPicture || suggestedPicture || '';
-
     return (
         <>
             {error && (
@@ -221,48 +170,12 @@ const ProfileForm: React.FC<{
 
             <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-5">
                 {/* Profile Photo Upload */}
-                <div className="flex flex-col items-center gap-3">
-                    <div className="relative group">
-                        {displayPicture && !imgError ? (
-                            <img
-                                src={displayPicture}
-                                alt="Profile"
-                                className="h-24 w-24 rounded-full object-cover border-2 border-primary"
-                                onError={() => setImgError(true)}
-                            />
-                        ) : (
-                            <div className="h-24 w-24 rounded-full bg-primary/10 text-primary flex items-center justify-center border-2 border-primary">
-                                <UserRound size={40} />
-                            </div>
-                        )}
-                        <button
-                            type="button"
-                            onClick={() => profileImageInputRef.current?.click()}
-                            className="absolute -bottom-1 -right-1 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-400 flex items-center justify-center group-hover:text-primary transition-colors shadow-sm"
-                        >
-                            <Camera size={14} />
-                        </button>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => profileImageInputRef.current?.click()}
-                        disabled={isUploadingPicture}
-                        className="text-xs font-semibold text-primary disabled:opacity-50"
-                    >
-                        {isUploadingPicture
-                            ? 'Uploading...'
-                            : displayPicture && !imgError
-                                ? 'Change profile photo'
-                                : 'Add profile photo'}
-                    </button>
-                    <input
-                        ref={profileImageInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleProfilePictureSelect}
-                        className="hidden"
-                    />
-                </div>
+                <ProfilePhotoField
+                    suggestedPicture={suggestedPicture}
+                    uploadedPicture={uploadedPicture}
+                    onUploadedPictureChange={setUploadedPicture}
+                    onError={setError}
+                />
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
@@ -427,20 +340,6 @@ const ProfileForm: React.FC<{
                     {!submitting && <ArrowRight size={18} />}
                 </Button>
             </form>
-
-            {cropImageSrc && (
-                <ImageCropDialog
-                    open={showCropDialog}
-                    onClose={() => {
-                        setShowCropDialog(false);
-                        setCropImageSrc(null);
-                    }}
-                    imageSrc={cropImageSrc}
-                    onCropComplete={handleCropComplete}
-                    aspect={1}
-                    title="Crop profile photo"
-                />
-            )}
         </>
     );
 };
@@ -557,6 +456,17 @@ const CompleteProfilePage: React.FC = () => {
                     </Button>
                 </div>
             </AuthLayout>
+        );
+    }
+
+    if (role === 'REVIEWEE') {
+        return (
+            <RevieweeProfileSetup
+                email={pending.email}
+                suggestedFirstName={pending.firstName}
+                suggestedLastName={pending.lastName}
+                suggestedPicture={pending.picture}
+            />
         );
     }
 

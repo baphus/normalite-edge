@@ -244,7 +244,7 @@ export class DashboardService {
         const trackScope = await resolveUserTrackScope(userId);
         const releasedWhere = releasedAttemptWhere(userId, now);
 
-        const [attempts, totalExams, totalMaterials, upcomingSessions, recentAttempts, examAnswersAnswered, deckAnswersAnswered] = await Promise.all([
+        const [attempts, totalExams, totalMaterials, upcomingSessions, recentAttempts, examAnswersAnswered, deckAnswersAnswered, lastDeckSession] = await Promise.all([
             prisma.attempt.findMany({
                 where: releasedWhere,
                 select: { score: true, percentage: true, exam: { select: { subject: true } } },
@@ -274,6 +274,11 @@ export class DashboardService {
                     selectedChoice: { not: null },
                     session: { userId },
                 },
+            }),
+            prisma.deckSession.findFirst({
+                where: { userId, status: 'COMPLETED' },
+                select: { endedAt: true, lastSavedAt: true, startedAt: true },
+                orderBy: [{ endedAt: 'desc' }, { startedAt: 'desc' }],
             }),
         ]);
 
@@ -322,6 +327,8 @@ export class DashboardService {
             totalExamsAvailable: totalExams,
             totalMaterials,
             questionsAnswered: examAnswersAnswered + deckAnswersAnswered,
+            lastStudySessionAt:
+                lastDeckSession?.endedAt ?? lastDeckSession?.lastSavedAt ?? lastDeckSession?.startedAt ?? null,
             upcomingSessions,
             recentAttempts,
             upcomingExams,

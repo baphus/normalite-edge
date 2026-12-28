@@ -5,7 +5,6 @@ import { preloadRoute } from '@/lib/routePrefetch';
 import { AnimatePresence, motion } from 'motion/react';
 import Sidebar from './Sidebar';
 import BottomTabBar from '@/components/nav/BottomTabBar';
-import PageGuideOverlay from './PageGuideOverlay';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMotionPreference } from '@/contexts/MotionContext';
 import { cn } from '@/lib/utils';
@@ -14,8 +13,8 @@ const DashboardLayout: React.FC = () => {
     const { user } = useAuth();
     const location = useLocation();
     const { reducedMotion: shouldReduceMotion } = useMotionPreference();
-    const showGuideOverlay = user?.role === 'REVIEWEE';
-    const showBottomBar = showGuideOverlay && user?.role === 'REVIEWEE';
+    const showBottomBar = user?.role === 'REVIEWEE';
+    const isRevieweeDashboard = showBottomBar && location.pathname === '/dashboard';
 
     // Warm the two primary destinations once the shell is idle so the first
     // tap on mobile (no hover) still navigates without waiting on a chunk.
@@ -44,7 +43,7 @@ const DashboardLayout: React.FC = () => {
             </div>
 
             {/* ── Main content ── */}
-            <main className={cn("min-w-0 flex-1 overflow-x-hidden overflow-y-auto", showBottomBar && "pb-[calc(5.5rem+env(safe-area-inset-bottom))]")}>
+            <main className={cn("min-w-0 flex-1 overflow-x-hidden overflow-y-auto", isRevieweeDashboard && "bg-flow-bg dark:bg-slate-900", showBottomBar && "pb-[calc(5.5rem+env(safe-area-inset-bottom))]")}>
 
                 {/* Page content with transition */}
                 <div
@@ -70,10 +69,7 @@ const DashboardLayout: React.FC = () => {
             </main>
 
             {/* ── Mobile bottom tab bar (below lg, reviewee only) ── */}
-            {showGuideOverlay && <BottomTabBar />}
-
-            {/* ── Page guide overlay (reviewee only) ── */}
-            {showGuideOverlay ? <PageGuideOverlay /> : null}
+            {showBottomBar && <BottomTabBar />}
         </div>
     );
 };

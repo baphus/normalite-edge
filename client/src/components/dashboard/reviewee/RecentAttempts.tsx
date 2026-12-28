@@ -34,7 +34,7 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
         return (
             <div>
                 <SectionLabel>Recent mock attempts</SectionLabel>
-                <Card>
+                <Card className="rounded-[18px] border-flow-border bg-white shadow-none">
                     <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
                         <ClipboardList className="h-6 w-6 text-slate-300" />
                         <p className="text-sm font-semibold text-slate-600">No attempts yet</p>
@@ -112,7 +112,7 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
                     );
 
                     const cardShell = (children: React.ReactNode) => (
-                        <Card className="rounded-[16px] p-5 transition-colors hover:bg-slate-50 hover:shadow-sm">
+                        <Card className="rounded-[18px] border-flow-border bg-white p-4 shadow-none transition-colors hover:bg-[#FFFDF9]">
                             {children}
                         </Card>
                     );

@@ -85,4 +85,5 @@ export interface RevieweeStats {
     upcomingSessions?: UpcomingSession[];
     recentAttempts?: RecentAttempt[];
     upcomingExams?: UpcomingExam[];
+    lastStudySessionAt?: string | null;
 }

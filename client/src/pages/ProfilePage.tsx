@@ -28,6 +28,7 @@ import { NO_SUFFIX_VALUE, SUFFIX_OPTIONS, YEAR_LEVEL_OPTIONS } from '@/lib/userO
 import { toast } from 'sonner';
 import ImageCropDialog from '@/components/ui/image-crop-dialog';
 import IdentificationCard from '@/components/IdentificationCard';
+import { Achievements } from '@/components/Achievements';
 
 type ProfilePerformanceStats = {
     totalExamsAnswered: number;
@@ -495,7 +496,7 @@ const ProfilePage: React.FC = () => {
                     >
                         <CalendarDays size={13} aria-hidden="true" /> Calendar
                     </Link>
-                    <div className="text-[11px] uppercase tracking-wider font-semibold rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-500">
+                    <div className="text-xs font-semibold rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-500">
                         {user?.role || 'User'}
                     </div>
                 </div>
@@ -733,6 +734,8 @@ const ProfilePage: React.FC = () => {
                     </CardContent>
                 </Card>
             )}
+
+            {isReviewee && <Achievements />}
 
             {cropImageSrc && (
                 <ImageCropDialog

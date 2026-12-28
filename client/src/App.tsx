@@ -49,7 +49,6 @@ const StudentManagementPage = lazy(() => import('./pages/StudentManagementPage')
 const ProgramsPage = lazy(() => import('./pages/ProgramsPage'));
 const CampusesPage = lazy(() => import('./pages/CampusesPage'));
 const ManageCategoriesPage = lazy(() => import('./pages/ManageCategoriesPage'));
-const OnboardingPage = lazy(() => import('./pages/OnboardingPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const FaqPage = lazy(() => import('./pages/FaqPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
@@ -108,9 +107,6 @@ function App() {
             {/* Protected Routes */}
             <Route element={<ProtectedRoute />}>
               <Route element={<StreakProvider><Outlet /></StreakProvider>}>
-              <Route element={<RoleRoute allowedRoles={['REVIEWEE']} />}>
-                <Route path="/onboarding" element={<OnboardingPage />} />
-              </Route>
               <Route element={<DashboardLayout />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
 

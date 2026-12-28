@@ -166,6 +166,7 @@ export class AuthService {
                     section: data.section?.trim() || existingById.section,
                     studentId: data.studentId?.trim() || existingById.studentId,
                     contactNumber: data.contactNumber?.trim() || existingById.contactNumber,
+                    isOnboarded: true,
                 },
             include: USER_INCLUDE,
         });
@@ -245,6 +246,7 @@ export class AuthService {
                 studentId: data.studentId?.trim() || undefined,
                 contactNumber: data.contactNumber?.trim() || undefined,
                 profilePicture: profilePicture ?? undefined,
+                isOnboarded: true,
                 isExternalEmail: false,
             },
             include: USER_INCLUDE,

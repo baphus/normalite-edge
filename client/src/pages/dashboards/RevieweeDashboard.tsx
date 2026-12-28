@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
-import { CalendarClock, Sparkles, Video } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronRight, Flame, Video } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { SectionLabel } from '@/components/dashboard/reviewee/SectionLabel';
-import { ReadinessRing } from '@/components/dashboard/reviewee/ReadinessRing';
 import { StatTiles } from '@/components/dashboard/reviewee/StatTiles';
-import { StreakWidget } from '@/components/dashboard/reviewee/StreakWidget';
+import { TodayPlan } from '@/components/dashboard/reviewee/TodayPlan';
+import { ReadinessTile } from '@/components/dashboard/reviewee/ReadinessTile';
+import { StreakTile } from '@/components/dashboard/reviewee/StreakTile';
 import { DailyChallenge } from '@/components/dashboard/reviewee/DailyChallenge';
 import { RecentAttempts } from '@/components/dashboard/reviewee/RecentAttempts';
+import { useDailyQuestion } from '@/components/dashboard/reviewee/useDailyQuestion';
+import { Achievements } from '@/components/Achievements';
 import { useStreakContext } from '@/contexts/StreakContext';
 import { StartStreakModal } from '@/components/StartStreakModal';
 import type { RevieweeStats } from '@/components/dashboard/reviewee/types';
@@ -23,6 +26,9 @@ const getSubjectLabel = (raw: string | null | undefined): string | null => {
     return raw;
 };
 
+const toLocalDateKey = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
     const { user } = useAuth();
     const firstName = user?.name?.split(' ')[0] || 'Learner';
@@ -34,13 +40,14 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
     const [today] = useState(() => new Date());
     const hour = today.getHours();
     const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    const dateLabel = today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    const dateLabel = today.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
     const hasAttempts = recentAttempts.length > 0 || (stats?.overallAverage ?? 0) > 0;
     const average = Math.round(Number(stats?.overallAverage ?? 0));
     const submittedCount = recentAttempts.filter((a) => a.status === 'SUBMITTED').length;
 
-    const { streakCount, longestStreak, activeDays, refetchStreak } = useStreakContext();
+    const { streakCount, activeDays, refetchStreak } = useStreakContext();
+    const daily = useDailyQuestion(refetchStreak);
     const navigate = useNavigate();
 
     const [streakModalOpen, setStreakModalOpen] = useState(false);
@@ -69,26 +76,18 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
         return `${start.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} - ${end.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })}`;
     };
 
-    const todayDateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const todayDateKey = toLocalDateKey(today);
     const isTodaySession = (startAt: string) =>
         utcDateKey(new Date(startAt)) === todayDateKey;
-
-    const [quote, setQuote] = useState({
-        text: 'Small, focused practice sessions add up.',
-        author: 'Normalite EDGE',
-    });
-
-    const handleRequestAnotherQuote = () => {
-        setQuote((current) =>
-            current.text.startsWith('Small')
-                ? { text: 'Review what you missed, then try again with purpose.', author: 'Normalite EDGE' }
-                : { text: 'Small, focused practice sessions add up.', author: 'Normalite EDGE' },
-        );
-    };
 
     const handleStreakChoice = (choice: 'daily-question' | 'study-deck' | 'take-exam') => {
         switch (choice) {
             case 'daily-question': {
+                if (daily.question) {
+                    daily.clearError();
+                    daily.setSheetOpen(true);
+                    break;
+                }
                 // DailyChallenge is rendered exactly once, but keep the
                 // querySelectorAll + visibility check as a defensive measure
                 // in case another instance ever sneaks in.
@@ -106,55 +105,145 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
         }
     };
 
-    const readiness = (
-        <ReadinessRing average={average} submittedCount={submittedCount} hasAttempts={hasAttempts} />
+    // Study focus: the weakest subject from real mock averages, else the
+    // published deck count.
+    const subjectAverages = (stats?.averagesBySubject ?? []).filter(
+        (s) => getSubjectLabel(s.subject) !== null,
     );
+    const weakest = subjectAverages.reduce<(typeof subjectAverages)[number] | null>(
+        (lowest, item) => (!lowest || item.average < lowest.average ? item : lowest),
+        null,
+    );
+    const totalMaterials = stats?.totalMaterials ?? 0;
+    const studyTitle = weakest ? `Study · ${weakest.subject}` : 'Study decks';
+    const studySubtitle = weakest
+        ? `${Math.round(weakest.average)}% average · review`
+        : totalMaterials > 0
+          ? `${totalMaterials} study deck${totalMaterials === 1 ? '' : 's'} available`
+          : 'No decks published yet';
 
-    const streakAndChallenge = (
-        <div className="flex flex-col gap-3">
-            <StreakWidget
-                currentStreak={streakCount}
-                longestStreak={longestStreak}
-                activeDays={activeDays}
-                onStartStreak={() => setStreakModalOpen(true)}
-            />
-            <DailyChallenge onAnswered={refetchStreak} />
-        </div>
+    const nextExam = upcomingExams[0];
+    const examTitle = nextExam ? `Next: ${nextExam.title}` : 'No mock scheduled';
+    const examSubtitle = nextExam
+        ? formatDateTime(nextExam.scheduleStart)
+        : 'Browse available exams';
+
+    const mockDoneToday = recentAttempts.some(
+        (attempt) =>
+            attempt.status === 'SUBMITTED' &&
+            attempt.submittedAt !== null &&
+            toLocalDateKey(new Date(attempt.submittedAt)) === todayDateKey,
     );
+    const dailyDone = Boolean(daily.result);
+    const studyDone = stats?.lastStudySessionAt
+        ? toLocalDateKey(new Date(stats.lastStudySessionAt)) === todayDateKey
+        : false;
+    const doneCount = (dailyDone ? 1 : 0) + (studyDone ? 1 : 0) + (mockDoneToday ? 1 : 0);
+    const headline =
+        streakCount >= 5
+            ? 'One mock from a steady week.'
+            : hasAttempts
+              ? 'Steady practice beats cramming.'
+              : 'Start with one small win.';
 
     return (
-        <div className="flex flex-col gap-3 pb-6 font-lexend">
-            {/* ── Header (mobile: greeting + date only; desktop adds subtitle) ── */}
-            <header data-guide="dashboard-header" className="flex flex-col gap-1">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">{dateLabel}</p>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h1 className="text-[18px] font-semibold tracking-tight text-slate-900">
-                        {greeting}, {firstName}
-                    </h1>
-                    <p className="hidden text-sm text-slate-600 lg:block">
-                        Here is the clearest next step for your LET preparation.
-                    </p>
+        <div className="flex flex-col gap-2.5 pb-6 font-lexend">
+            {/* ── Header: greeting + date + streak pill ── */}
+            <header data-guide="dashboard-header" className="flex items-center gap-2.5">
+                <span
+                    aria-hidden="true"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-serif text-sm font-semibold text-secondary"
+                >
+                    {firstName.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                        <h1 className="truncate text-[13.5px] font-semibold leading-tight text-flow-ink">
+                            {greeting}, {firstName}
+                        </h1>
+                        <p className="hidden text-sm text-flow-muted lg:block">
+                            Here is the clearest next step for your LET preparation.
+                        </p>
+                    </div>
+                    <p className="text-xs leading-snug text-flow-muted">{dateLabel}</p>
                 </div>
+                {streakCount > 0 ? (
+                    <span
+                        aria-label={`${streakCount}-day streak`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#EFD28F] bg-flow-gold-soft px-2.5 py-1 text-xs font-semibold leading-tight text-[#5A3D00]"
+                    >
+                        <Flame className="h-[13px] w-[13px] text-primary" aria-hidden="true" />
+                        {streakCount}
+                    </span>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => setStreakModalOpen(true)}
+                        className="press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-[#EFD28F] bg-flow-gold-soft px-2.5 text-xs font-semibold text-[#5A3D00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    >
+                        <Flame className="h-[13px] w-[13px] text-primary" aria-hidden="true" />
+                        Start streak
+                    </button>
+                )}
             </header>
 
             {/* ── Dashboard body ─────────────────────────────────────────── */}
-            {/* Single responsive grid visible at every breakpoint. The streak +
-                daily-challenge row renders exactly once, so DailyChallenge mounts a
-                single #daily-challenge node (one fetch, one tour target). StatTiles
-                and the side panel are desktop-only. */}
+            {/* Single responsive grid visible at every breakpoint. The daily
+                challenge renders exactly once, so DailyChallenge mounts a
+                single #daily-challenge node (one fetch, one tour target).
+                StatTiles and the side panel are desktop-only. */}
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.4fr_1fr] lg:gap-3">
                 {/* Main column */}
-                <section data-guide="dashboard-primary-panel" className="flex flex-col gap-3">
-                    {/* Readiness ring */}
-                    {readiness}
+                <section data-guide="dashboard-primary-panel" className="flex flex-col gap-2.5 sm:gap-3">
+                    <TodayPlan
+                        daily={daily}
+                        studyTitle={studyTitle}
+                        studySubtitle={studySubtitle}
+                        studyDone={studyDone}
+                        examTitle={examTitle}
+                        examSubtitle={examSubtitle}
+                        examDone={mockDoneToday}
+                        doneCount={doneCount}
+                        headline={headline}
+                    />
 
-                    {/* Streak + daily challenge (rendered once at all breakpoints) */}
-                    {streakAndChallenge}
+                    <div className="grid grid-cols-2 gap-2">
+                        <ReadinessTile
+                            average={average}
+                            submittedCount={submittedCount}
+                            hasAttempts={hasAttempts}
+                        />
+                        <StreakTile
+                            currentStreak={streakCount}
+                            activeDays={activeDays}
+                            onStartStreak={() => setStreakModalOpen(true)}
+                        />
+                    </div>
+
+                    <DailyChallenge daily={daily} streakCount={streakCount} />
+
+                    <Link
+                        to="/exams"
+                        className="press flex min-h-[44px] items-center gap-2.5 rounded-[18px] border border-flow-border bg-white px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    >
+                        <span className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[#F1E4DA] text-primary">
+                            <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[12.5px] font-semibold leading-tight text-flow-ink">
+                                {examTitle}
+                            </span>
+                            <span className="block truncate text-xs leading-tight text-flow-muted">
+                                {examSubtitle}
+                            </span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[#8A7468]" aria-hidden="true" />
+                    </Link>
 
                     {/* Stat tiles (desktop only) */}
                     <div className="hidden lg:block">
                         <StatTiles
-                            totalMaterials={stats?.totalMaterials ?? 0}
+                            totalMaterials={totalMaterials}
                             totalExamsTaken={stats?.totalExamsTaken ?? recentAttempts.length}
                             average={hasAttempts ? average : null}
                         />
@@ -260,7 +349,7 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                                                 </p>
                                             </div>
                                             {isTodaySession(session.startAt) && (
-                                                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-primary">
+                                                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
                                                     Today
                                                 </span>
                                             )}
@@ -275,32 +364,10 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                         </Card>
                     </div>
 
-                    {/* Quote of the day */}
-                    <div>
-                        <SectionLabel
-                            action={
-                                <button
-                                    type="button"
-                                    className="text-xs font-semibold text-primary hover:underline"
-                                    onClick={handleRequestAnotherQuote}
-                                >
-                                    Shuffle
-                                </button>
-                            }
-                        >
-                            <span className="inline-flex items-center gap-1.5">
-                                <Sparkles className="h-3 w-3 text-secondary" /> Quote of the day
-                            </span>
-                        </SectionLabel>
-                        <Card>
-                            <CardContent className="space-y-1.5 px-4 py-4">
-                                <p className="text-sm italic leading-relaxed text-slate-700">&ldquo;{quote.text}&rdquo;</p>
-                                <p className="text-[11px] font-semibold text-primary">— {quote.author}</p>
-                            </CardContent>
-                        </Card>
-                    </div>
                 </div>
             </div>
+
+            <Achievements />
 
             <StartStreakModal
                 open={streakModalOpen}

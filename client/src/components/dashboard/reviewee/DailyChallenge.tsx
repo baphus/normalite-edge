@@ -1,334 +1,405 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Lightbulb, XCircle, Zap } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
-import api from '@/lib/axios';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { StatusPill } from '@/components/manage/StatusPill';
-import type { ChoiceKey, DailyAnswerResult, DailyQuestion } from './types';
+import React, { useEffect, useRef, useState } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react';
+import { ArrowRight, CheckCircle2, X, XCircle, Zap } from 'lucide-react';
+import { useMotionPreference } from '@/contexts/MotionContext';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import type { ChoiceKey } from './types';
+import type { DailyQuestionState } from './useDailyQuestion';
 
-const DAILY_ANSWER_STORAGE_KEY = 'reviewee-dashboard-daily-answer';
 const CHOICES: ChoiceKey[] = ['A', 'B', 'C', 'D'];
 
-interface DailyAnswerCache {
-    date: string;
-    userId: string;
-    questionId: string;
-    result: DailyAnswerResult;
+interface DailyChallengeProps {
+    daily: DailyQuestionState;
+    streakCount: number;
 }
 
 /**
- * The daily challenge widget. Owns its own data flow: fetches today's
- * question, submits the answer, and rehydrates an already-answered question
- * from localStorage so a reload keeps the result.
+ * Daily question card + bottom-sheet answer surface. Tapping "Answer now"
+ * opens a draggable sheet (grab handle, scrim follows the drag, velocity
+ * dismissal). Choosing an option submits immediately; the result, correct
+ * answer and rationalization appear in the same sheet.
  */
-interface DailyChallengeProps {
-    onAnswered?: () => void;
-}
+export const DailyChallenge: React.FC<DailyChallengeProps> = ({ daily, streakCount }) => {
+    const { question, loading, error, result, submitting } = daily;
 
-export const DailyChallenge: React.FC<DailyChallengeProps> = ({ onAnswered }) => {
-    const { user } = useAuth();
-    const [today] = useState(() => new Date());
-    const todayKey = today.toISOString().slice(0, 10);
-
-    const [question, setQuestion] = useState<DailyQuestion | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [selectedChoice, setSelectedChoice] = useState<ChoiceKey | null>(null);
-    const [result, setResult] = useState<DailyAnswerResult | null>(null);
-    const [submitting, setSubmitting] = useState(false);
-    const [modalOpen, setModalOpen] = useState(false);
-
-    useEffect(() => {
-        let cancelled = false;
-        const load = async () => {
-            try {
-                setLoading(true);
-                setError('');
-                const response = await api.get('/dashboard/daily-question');
-                if (cancelled) return;
-                const dailyQuestion = (response.data?.data as DailyQuestion | null) ?? null;
-                setQuestion(dailyQuestion);
-                setSelectedChoice(null);
-                setResult(null);
-
-                if (!dailyQuestion || !user?.id) return;
-
-                const cached = localStorage.getItem(DAILY_ANSWER_STORAGE_KEY);
-                if (!cached) return;
-
-                try {
-                    const parsed = JSON.parse(cached) as DailyAnswerCache;
-                    const isMatch =
-                        parsed?.date === todayKey &&
-                        parsed?.userId === user.id &&
-                        parsed?.questionId === dailyQuestion.questionId &&
-                        parsed?.result;
-
-                    if (isMatch) {
-                        setResult(parsed.result);
-                        setSelectedChoice(parsed.result.selectedChoice);
-                    }
-                } catch {
-                    localStorage.removeItem(DAILY_ANSWER_STORAGE_KEY);
-                }
-            } catch {
-                if (!cancelled) {
-                    setQuestion(null);
-                    setError('Failed to load the daily question. Please try again.');
-                }
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        };
-        load();
-        return () => {
-            cancelled = true;
-        };
-    }, [todayKey, user?.id]);
-
-    const handleSubmit = async () => {
-        if (!question || !selectedChoice) {
-            setError('Please select an answer before submitting.');
-            return;
-        }
-        try {
-            setSubmitting(true);
-            setError('');
-            const response = await api.post('/dashboard/daily-question/answer', {
-                questionId: question.questionId,
-                selectedChoice,
-            }, {
-                // tz: client's UTC offset in minutes (e.g. -480 for UTC+8). The server
-                // uses it to record the streak on the user's local calendar date.
-                params: { tz: new Date().getTimezoneOffset() },
-            });
-            const answerResult = (response.data?.data as DailyAnswerResult | null) ?? null;
-            if (!answerResult) return;
-            setResult(answerResult);
-
-            // Notify parent so streak data refetches (triggers celebration if streak gained)
-            onAnswered?.();
-
-            if (user?.id) {
-                const payload: DailyAnswerCache = {
-                    date: todayKey,
-                    userId: user.id,
-                    questionId: question.questionId,
-                    result: answerResult,
-                };
-                localStorage.setItem(DAILY_ANSWER_STORAGE_KEY, JSON.stringify(payload));
-            }
-        } catch {
-            setError('Unable to submit your answer right now. Please try again.');
-        } finally {
-            setSubmitting(false);
-        }
+    const openSheet = () => {
+        daily.clearError();
+        daily.setSheetOpen(true);
     };
 
     return (
         <>
-            <Card id="daily-challenge" data-guide="dashboard-daily-challenge" className="border-l-4 border-primary">
-                <CardContent className="space-y-3 p-4">
-                    {/* Header row: icon + label + status pill */}
-                    <div className="flex items-center gap-2.5">
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-white">
-                            <Zap size={15} />
-                        </div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-primary/80">
-                            Daily challenge
-                        </p>
-                        {result && (
-                            <StatusPill
-                                tone={result.isCorrect ? 'success' : 'closed'}
-                                label={result.isCorrect ? 'Correct' : 'Incorrect'}
-                            />
-                        )}
-                    </div>
-
-                    {/* Question text */}
-                    {loading ? (
-                        <p className="text-sm text-slate-400">Loading today&rsquo;s question…</p>
-                    ) : question ? (
-                        <p className="text-sm font-semibold leading-snug text-slate-800">
-                            {question.questionText}
-                        </p>
-                    ) : (
-                        <p className="text-sm text-slate-400">No question available today.</p>
-                    )}
-
-                    {/* Action button — full width on mobile for thumb-friendly tap */}
-                    {question && (
-                        <Button
-                            size="sm"
-                            variant={result ? 'outline' : 'default'}
-                            onClick={() => {
-                                setModalOpen(true);
-                                setError('');
-                            }}
-                            disabled={loading}
-                            className="w-full sm:w-auto"
+            <Card
+                id="daily-challenge"
+                data-guide="dashboard-daily-challenge"
+                className="rounded-[20px] border border-flow-border bg-white p-3 shadow-none"
+            >
+                <div className="flex items-center gap-2">
+                    <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[9px] bg-flow-gold-soft text-primary">
+                        <Zap className="h-[15px] w-[15px]" aria-hidden="true" />
+                    </span>
+                    <p className="text-[13px] font-semibold leading-tight text-flow-ink">
+                        Daily question
+                    </p>
+                    {result && (
+                        <span
+                            className={cn(
+                                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold leading-none',
+                                result.isCorrect
+                                    ? 'bg-[#EAF4EC] text-[#1B4B31]'
+                                    : 'bg-[#FBECEA] text-[#7A1D16]',
+                            )}
                         >
-                            {result ? 'View result' : 'Answer now'}
-                        </Button>
+                            {result.isCorrect ? (
+                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                                <XCircle className="h-3 w-3" aria-hidden="true" />
+                            )}
+                            {result.isCorrect ? 'Correct' : 'Not quite'}
+                        </span>
                     )}
-                </CardContent>
+                </div>
+
+                {loading ? (
+                    <div className="my-2 space-y-1.5" aria-hidden="true">
+                        <div className="h-3 w-full rounded-full bg-flow-track" />
+                        <div className="h-3 w-4/5 rounded-full bg-flow-track" />
+                        <span className="sr-only">Loading today&apos;s question…</span>
+                    </div>
+                ) : question ? (
+                    <p className="mb-3 mt-2 font-serif text-[17px] font-medium leading-[1.25] tracking-[-0.01em] text-flow-ink">
+                        {question.questionText}
+                    </p>
+                ) : (
+                    <p className="mb-2 mt-1.5 text-[12.5px] leading-[1.42] text-flow-muted">
+                        {error || 'No question available today.'}
+                    </p>
+                )}
+
+                {question && (
+                    <button
+                        type="button"
+                        onClick={openSheet}
+                        disabled={loading}
+                        className={cn(
+                            'press flex h-9 items-center justify-center gap-2 rounded-full text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60',
+                            result
+                                ? 'border border-flow-border bg-white px-4 text-flow-ink hover:border-primary/30'
+                                : 'ml-auto bg-primary px-4 text-white',
+                        )}
+                    >
+                        {result ? 'View result' : 'Answer now'}
+                        <ArrowRight className="h-[15px] w-[15px]" aria-hidden="true" />
+                    </button>
+                )}
             </Card>
 
-            <Dialog
-                open={modalOpen}
-                onOpenChange={(open) => {
-                    if (!submitting) setModalOpen(open);
-                }}
-            >
-                <DialogContent className="gap-0 overflow-hidden rounded-xl p-0 font-lexend sm:max-w-lg">
-                    <DialogHeader className="border-b border-slate-200 px-5 pb-4 pt-5">
-                        <div className="flex items-center gap-2.5">
-                            <div className="shrink-0 rounded-lg bg-primary/10 p-1.5 text-primary">
-                                <Zap size={14} />
-                            </div>
-                            <DialogTitle className="text-[18px] font-semibold tracking-tight text-slate-900">
-                                Daily Challenge
-                            </DialogTitle>
-                            <span className="ml-auto rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
-                                {today.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                            </span>
-                        </div>
-                    </DialogHeader>
+            {question && (
+                <DailyChallengeSheet
+                    open={daily.sheetOpen}
+                    onOpenChange={daily.setSheetOpen}
+                    question={question}
+                    result={result}
+                    submitting={submitting}
+                    error={error}
+                    onAnswer={daily.answer}
+                    onClearError={daily.clearError}
+                    streakCount={streakCount}
+                />
+            )}
+        </>
+    );
+};
 
-                    {question && (
-                        <div className="space-y-3.5 px-5 py-4">
-                            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                                <p className="text-sm font-semibold leading-relaxed text-slate-900">
-                                    {question.questionText}
-                                </p>
-                            </div>
+interface DailyChallengeSheetProps {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    question: NonNullable<DailyQuestionState['question']>;
+    result: DailyQuestionState['result'];
+    submitting: boolean;
+    error: string;
+    onAnswer: (choice: ChoiceKey) => void;
+    onClearError: () => void;
+    streakCount: number;
+}
 
-                            {result && (
+const DailyChallengeSheet: React.FC<DailyChallengeSheetProps> = ({
+    open,
+    onOpenChange,
+    question,
+    result,
+    submitting,
+    error,
+    onAnswer,
+    onClearError,
+    streakCount,
+}) => {
+    const { reducedMotion } = useMotionPreference();
+    const y = useMotionValue(0);
+    const [distance] = useState(() =>
+        typeof window === 'undefined' ? 600 : window.innerHeight,
+    );
+    const scrimOpacity = useTransform(y, [0, 360], [1, 0]);
+    const closingRef = useRef(false);
+    const draggedRef = useRef(false);
+
+    // Slide in when opened; jump straight to the resting position when
+    // reduced motion is requested.
+    useEffect(() => {
+        if (!open) return;
+        closingRef.current = false;
+        const viewport = typeof window === 'undefined' ? 600 : window.innerHeight;
+        if (reducedMotion) {
+            y.set(0);
+            return;
+        }
+        y.set(Math.max(viewport * 0.9, 320));
+        const controls = animate(y, 0, { type: 'spring', stiffness: 420, damping: 34 });
+        return () => controls.stop();
+    }, [open, reducedMotion, y]);
+
+    const requestClose = () => {
+        if (closingRef.current || submitting) return;
+        closingRef.current = true;
+        if (reducedMotion || typeof window === 'undefined') {
+            onOpenChange(false);
+            return;
+        }
+        animate(y, Math.max(distance, window.innerHeight), {
+            duration: 0.24,
+            ease: [0.32, 0.72, 0, 1],
+            onComplete: () => {
+                if (closingRef.current) onOpenChange(false);
+            },
+        });
+    };
+
+    const handleDragEnd = (_: unknown, info: PanInfo) => {
+        if (info.offset.y > 110 || info.velocity.y > 650) {
+            requestClose();
+            return;
+        }
+        if (reducedMotion) {
+            y.set(0);
+            return;
+        }
+        animate(y, 0, { type: 'spring', stiffness: 420, damping: 34 });
+    };
+
+    return (
+        <DialogPrimitive.Root
+            open={open}
+            onOpenChange={(next) => {
+                if (!next) requestClose();
+            }}
+        >
+            <DialogPrimitive.Portal>
+                {open && (
+                    <>
+                        <DialogPrimitive.Overlay asChild>
+                            <motion.div
+                                className="fixed inset-0 z-50 bg-[#1a0e0e]/50"
+                                style={{ opacity: scrimOpacity }}
+                            />
+                        </DialogPrimitive.Overlay>
+                        <DialogPrimitive.Content asChild>
+                            <motion.div
+                                drag="y"
+                                dragConstraints={{ top: 0, bottom: distance }}
+                                dragElastic={0}
+                                dragMomentum={false}
+                                onPointerDown={() => {
+                                    draggedRef.current = false;
+                                }}
+                                onDrag={(_, info) => {
+                                    if (Math.abs(info.offset.y) > 8) draggedRef.current = true;
+                                }}
+                                onDragEnd={handleDragEnd}
+                                style={{ y }}
+                                className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-lg touch-none flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-t-[26px] bg-flow-card px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 font-lexend shadow-[0_-16px_40px_rgba(35,15,15,0.28)] outline-none"
+                            >
                                 <div
-                                    className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 ${
-                                        result.isCorrect ? 'border-emerald-200 bg-emerald-50' : 'border-red-200 bg-red-50'
-                                    }`}
-                                >
-                                    {result.isCorrect ? (
-                                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                                    ) : (
-                                        <XCircle className="h-4 w-4 shrink-0 text-red-500" />
-                                    )}
-                                    <p className={`text-xs font-semibold ${result.isCorrect ? 'text-emerald-700' : 'text-red-600'}`}>
-                                        {result.isCorrect
-                                            ? 'Correct! Great job.'
-                                            : `Not quite. The correct answer was ${result.correctChoice}.`}
-                                    </p>
-                                </div>
-                            )}
-
-                            <div className="space-y-2">
-                                {CHOICES.map((choiceKey) => {
-                                    const isSelected = selectedChoice === choiceKey;
-                                    const isCorrectChoice = result?.correctChoice === choiceKey;
-                                    const isWrongSelection =
-                                        result?.selectedChoice === choiceKey && !result.isCorrect;
-                                    const isAnswered = !!result;
-
-                                    let cardClass = 'border-slate-200 bg-white hover:border-primary/50 hover:bg-primary/5 cursor-pointer';
-                                    let letterClass = 'bg-slate-100 text-slate-600';
-                                    let textClass = 'text-slate-700 font-medium';
-
-                                    if (isAnswered) {
-                                        if (isCorrectChoice) {
-                                            cardClass = 'border-emerald-300 bg-emerald-50 cursor-default';
-                                            letterClass = 'bg-emerald-600 text-white';
-                                            textClass = 'text-emerald-800 font-semibold';
-                                        } else if (isWrongSelection) {
-                                            cardClass = 'border-red-300 bg-red-50 cursor-default';
-                                            letterClass = 'bg-red-500 text-white';
-                                            textClass = 'text-red-700 font-medium';
-                                        } else {
-                                            cardClass = 'border-slate-100 bg-slate-50 opacity-50 cursor-default';
-                                            letterClass = 'bg-slate-200 text-slate-500';
-                                            textClass = 'text-slate-400';
-                                        }
-                                    } else if (isSelected) {
-                                        cardClass = 'border-primary bg-primary/5 cursor-pointer ring-1 ring-primary/20';
-                                        letterClass = 'bg-primary text-white';
-                                        textClass = 'text-primary font-semibold';
-                                    }
-
-                                    return (
+                                    aria-hidden="true"
+                                    className="mx-auto h-1 w-[38px] shrink-0 rounded-full bg-[#D8CABE]"
+                                />
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm font-semibold text-flow-ink">
+                                        Daily question
+                                    </span>
+                                    <DialogPrimitive.Close asChild>
                                         <button
-                                            key={choiceKey}
                                             type="button"
-                                            className={`flex w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors ${cardClass}`}
-                                            onClick={() => {
-                                                if (!isAnswered && !submitting) {
-                                                    setSelectedChoice(choiceKey);
-                                                    setError('');
-                                                }
-                                            }}
+                                            aria-label="Close"
+                                            disabled={submitting}
+                                            className="press -my-2 -mr-2 ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
                                         >
-                                            <span
-                                                className={`flex size-6 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold transition-colors ${letterClass}`}
-                                            >
-                                                {choiceKey}
+                                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#F1E7DC] text-[#5B4A45]">
+                                                <X className="h-3.5 w-3.5" aria-hidden="true" />
                                             </span>
-                                            <span className={`flex-1 text-xs leading-relaxed ${textClass}`}>
-                                                {question.choices[choiceKey]}
-                                            </span>
-                                            {isAnswered && isCorrectChoice && (
-                                                <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-emerald-500" />
-                                            )}
-                                            {isAnswered && isWrongSelection && (
-                                                <XCircle className="ml-auto h-4 w-4 shrink-0 text-red-400" />
-                                            )}
                                         </button>
-                                    );
-                                })}
-                            </div>
+                                    </DialogPrimitive.Close>
+                                </div>
 
-                            {result && (
-                                <div className="flex gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                                    <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                                    <div>
-                                        <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-                                            Rationalization
-                                        </p>
-                                        <p className="text-xs leading-relaxed text-slate-700">
-                                            {result.rationalization || 'No rationalization provided for this question.'}
+                                <DialogPrimitive.Title asChild>
+                                    <h3 className="font-serif text-[18px] font-semibold leading-[1.22] text-flow-ink">
+                                        {question.questionText}
+                                    </h3>
+                                </DialogPrimitive.Title>
+                                <DialogPrimitive.Description className="sr-only">
+                                    Choose one answer. It submits as soon as you tap it.
+                                </DialogPrimitive.Description>
+
+                                <div
+                                    className="flex flex-col gap-1.5"
+                                    role="group"
+                                    aria-label="Answer choices"
+                                >
+                                    {CHOICES.map((choiceKey) => {
+                                        const isCorrectChoice = result?.correctChoice === choiceKey;
+                                        const isWrongSelection =
+                                            result?.selectedChoice === choiceKey && !result.isCorrect;
+                                        const isDimmed =
+                                            Boolean(result) && !isCorrectChoice && !isWrongSelection;
+
+                                        return (
+                                            <button
+                                                key={choiceKey}
+                                                type="button"
+                                                disabled={Boolean(result) || submitting}
+                                                onClick={() => {
+                                                    if (result || submitting || draggedRef.current) return;
+                                                    onClearError();
+                                                    onAnswer(choiceKey);
+                                                }}
+                                                className={cn(
+                                                    'press flex min-h-[44px] w-full items-center gap-2.5 rounded-[14px] border-[1.5px] px-2.5 py-2.5 text-left text-[13px] font-medium leading-[1.3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default',
+                                                    !result &&
+                                                        'border-[#E6D9C8] bg-white text-[#2A1C1C]',
+                                                    isCorrectChoice &&
+                                                        'border-[#2E7D4F] bg-[#EAF4EC] text-[#1B4B31]',
+                                                    isWrongSelection &&
+                                                        'border-[#B3261E] bg-[#FBECEA] text-[#7A1D16]',
+                                                    isDimmed && 'border-[#E6D9C8] bg-white opacity-50',
+                                                )}
+                                            >
+                                                <span
+                                                    aria-hidden="true"
+                                                    className={cn(
+                                                        'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] text-xs font-bold',
+                                                        !result && 'border-[#D8CABE] text-[#7A5F55]',
+                                                        isCorrectChoice &&
+                                                            'border-[#2E7D4F] bg-[#2E7D4F] text-white',
+                                                        isWrongSelection &&
+                                                            'border-[#B3261E] bg-[#B3261E] text-white',
+                                                        isDimmed && 'border-[#D8CABE] text-[#7A5F55]',
+                                                    )}
+                                                >
+                                                    {choiceKey}
+                                                </span>
+                                                <span className="flex-1">{question.choices[choiceKey]}</span>
+                                                {result && isCorrectChoice && (
+                                                    <CheckCircle2
+                                                        className="h-4 w-4 shrink-0 text-[#1B4B31]"
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
+                                                {result && isWrongSelection && (
+                                                    <XCircle
+                                                        className="h-4 w-4 shrink-0 text-[#7A1D16]"
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
+                                                {result && isCorrectChoice && (
+                                                    <span className="sr-only">Correct answer</span>
+                                                )}
+                                                {result && isWrongSelection && (
+                                                    <span className="sr-only">Your answer, incorrect</span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {submitting && !result && (
+                                    <p
+                                        className="flex items-center gap-2 px-1 text-xs font-medium text-flow-muted"
+                                        role="status"
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-primary/25 border-t-primary"
+                                        />
+                                        Checking your answer…
+                                    </p>
+                                )}
+
+                                {error && (
+                                    <p
+                                        role="alert"
+                                        className="px-1 text-xs font-medium text-[#B3261E]"
+                                    >
+                                        {error}
+                                    </p>
+                                )}
+
+                                {result && (
+                                    <div
+                                        role="status"
+                                        aria-live="polite"
+                                        className={cn(
+                                            'rounded-[14px] px-3 py-2.5 text-[12.5px] leading-[1.45]',
+                                            result.isCorrect
+                                                ? 'bg-[#EAF4EC] text-[#1B4B31]'
+                                                : 'bg-[#FBECEA] text-[#7A1D16]',
+                                        )}
+                                    >
+                                        <p className="flex items-start gap-2">
+                                            {result.isCorrect ? (
+                                                <CheckCircle2
+                                                    className="mt-0.5 h-4 w-4 shrink-0"
+                                                    aria-hidden="true"
+                                                />
+                                            ) : (
+                                                <XCircle
+                                                    className="mt-0.5 h-4 w-4 shrink-0"
+                                                    aria-hidden="true"
+                                                />
+                                            )}
+                                            <span>
+                                                <span className="font-semibold">
+                                                    {result.isCorrect
+                                                        ? 'Correct.'
+                                                        : `Not quite. The correct answer is ${result.correctChoice}.`}
+                                                </span>{' '}
+                                                {result.rationalization ||
+                                                    (result.isCorrect
+                                                        ? 'Well done.'
+                                                        : 'Review the explanation in the exam result.')}
+                                            </span>
                                         </p>
                                     </div>
-                                </div>
-                            )}
+                                )}
 
-                            {error && <p className="text-xs font-medium text-red-600">{error}</p>}
-
-                            {!result && (
-                                <Button
-                                    onClick={handleSubmit}
-                                    disabled={submitting || !selectedChoice}
-                                    className="h-10 w-full text-sm font-semibold"
-                                >
-                                    {submitting ? (
-                                        <span className="flex items-center gap-2">
-                                            <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                                            Submitting…
-                                        </span>
-                                    ) : (
-                                        'Submit answer'
-                                    )}
-                                </Button>
-                            )}
-                        </div>
-                    )}
-                </DialogContent>
-            </Dialog>
-        </>
+                                {result && (
+                                    <DialogPrimitive.Close asChild>
+                                        <button
+                                            type="button"
+                                            disabled={submitting}
+                                            className="press flex h-10 w-full items-center justify-center gap-1.5 rounded-[14px] bg-primary text-[13.5px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60"
+                                        >
+                                            Done
+                                            {streakCount > 0 ? ` · streak now ${streakCount}` : ''}
+                                        </button>
+                                    </DialogPrimitive.Close>
+                                )}
+                            </motion.div>
+                        </DialogPrimitive.Content>
+                    </>
+                )}
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
     );
 };
 

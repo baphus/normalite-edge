@@ -13,6 +13,8 @@ interface NavItemProps {
     label: string;
     direction?: 'horizontal' | 'vertical';
     badge?: React.ReactNode;
+    /** Renders the mobile tab as the raised center orb (Home). */
+    emphasis?: boolean;
     onClick?: () => void;
     'data-guide-nav'?: string;
 }
@@ -40,6 +42,7 @@ export const NavItem: React.FC<NavItemProps> = ({
     label,
     direction = 'vertical',
     badge,
+    emphasis = false,
     onClick,
     'data-guide-nav': dataGuideNav,
 }) => {
@@ -58,21 +61,33 @@ export const NavItem: React.FC<NavItemProps> = ({
             className={cn(
                 'relative flex items-center rounded-lg font-medium transition-[background-color,color,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0d0f14]',
                 isHorizontal
-                    ? 'min-h-14 flex-1 flex-col justify-center gap-0.5 px-1 text-xs'
+                    ? 'min-h-11 flex-1 flex-col justify-center gap-0.5 rounded-xl px-1 text-xs'
                     : 'gap-3 px-2.5 h-9 text-[13px]',
-                isActive
-                    ? isHorizontal
+                isHorizontal
+                    ? isActive
                         ? 'text-primary'
-                        : 'bg-primary/10 text-primary'
-                    : 'text-slate-500 dark:text-white/50 hover:bg-slate-100 dark:hover:bg-white/6 hover:text-slate-900 dark:hover:text-white/80'
+                        : 'text-[#8A7A72] dark:text-white/50'
+                    : isActive
+                      ? 'bg-primary/10 text-primary'
+                      : 'text-slate-500 dark:text-white/50 hover:bg-slate-100 dark:hover:bg-white/6 hover:text-slate-900 dark:hover:text-white/80',
+                isHorizontal && isActive && 'font-semibold',
             )}
         >
             <span
                 aria-hidden="true"
                 className={cn(
-                    'relative flex shrink-0 items-center justify-center',
-                    isHorizontal ? 'h-8 w-8' : 'h-6 w-6 rounded-md',
-                    isActive && !isHorizontal && 'bg-primary text-white'
+                    'relative flex shrink-0 items-center justify-center transition-colors',
+                    isHorizontal
+                        ? emphasis
+                            ? cn(
+                                  'h-[38px] w-[38px] rounded-full',
+                                  isActive
+                                      ? 'bg-primary text-white shadow-[0_6px_14px_-6px_rgba(90,16,16,0.6)]'
+                                      : 'bg-[#F1E7DC] text-[#8A7A72]',
+                              )
+                            : 'h-8 w-8'
+                        : 'h-6 w-6 rounded-md',
+                    isActive && !isHorizontal && 'bg-primary text-white',
                 )}
             >
                 {isActive && isHorizontal && (
@@ -107,7 +122,7 @@ const ActiveIndicator: React.FC<ActiveIndicatorProps> = ({
             transition={
                 reducedMotion
                     ? { duration: 0 }
-                    : { type: 'spring', stiffness: 380, damping: 30 }
+                    : { type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }
             }
         />
     );
