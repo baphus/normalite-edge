@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '@/lib/axios';
 import { useAuth } from '@/contexts/AuthContext';
+import BrandLockup from '@/components/layout/BrandLockup';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -379,16 +380,7 @@ export const RevieweeProfileSetup: React.FC<RevieweeProfileSetupProps> = ({
                             aria-label="Normalite EDGE home"
                             className="mkt-focus inline-flex items-center gap-2 rounded-md"
                         >
-                            <img
-                                src="/NormaliteEdgeLogo.svg"
-                                alt=""
-                                width={30}
-                                height={30}
-                                className="size-[30px]"
-                            />
-                            <span className="font-serif text-[16px] font-semibold tracking-[-0.015em] text-[#1a0e0e]">
-                                Normalite EDGE
-                            </span>
+                            <BrandLockup compact />
                         </Link>
                         {stage === 'intro' ? (
                             <button

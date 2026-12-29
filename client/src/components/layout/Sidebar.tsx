@@ -22,6 +22,7 @@ import { useMotionPreference } from '@/contexts/MotionContext';
 import { formatUserDisplayName } from '@/lib/formatUserDisplayName';
 import { preloadRoute } from '@/lib/routePrefetch';
 import { cn } from '@/lib/utils';
+import BrandLockup from '@/components/layout/BrandLockup';
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
 
@@ -281,19 +282,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                     if (isMobile) onClose?.();
                 }}
             >
-                <img
-                    src="/NormaliteEdgeLogo.svg"
-                    alt=""
-                    className="h-8 w-8 shrink-0"
-                />
-                <span className="flex min-w-0 flex-col leading-[1.05]">
-                    <span className="truncate font-serif text-[19px] font-semibold tracking-[-0.022em] text-flow-ink">
-                        Normalite EDGE
-                    </span>
-                    <span className="mt-0.5 truncate font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-primary">
-                        LET Review
-                    </span>
-                </span>
+                <BrandLockup compact />
             </Link>
 
             {/* ── Nav ── */}

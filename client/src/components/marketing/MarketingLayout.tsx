@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { LayoutDashboard, LogOut } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import BrandLockup from '@/components/layout/BrandLockup';
 
 const WRAP = 'mx-auto w-full max-w-[1228px] px-[18px] min-[560px]:px-6';
 
@@ -21,16 +22,7 @@ const BrandLink: React.FC = () => (
         aria-label="Normalite EDGE home"
         className="mkt-focus inline-flex items-center gap-2 min-[560px]:gap-[11px]"
     >
-        <img
-            src="/NormaliteEdgeLogo.svg"
-            alt=""
-            width={38}
-            height={38}
-            className="size-[30px] min-[560px]:size-[38px]"
-        />
-        <span className="whitespace-nowrap font-serif text-[15px] font-semibold tracking-[-0.015em] text-[#1a0e0e] min-[560px]:text-[20px]">
-            Normalite EDGE
-        </span>
+        <BrandLockup />
     </Link>
 );
 

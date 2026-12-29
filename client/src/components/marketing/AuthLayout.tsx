@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check } from 'lucide-react';
+import BrandLockup from '@/components/layout/BrandLockup';
 
 const TRUST_POINTS = [
     'Sign in with your @cnu.edu.ph Google account',
@@ -32,16 +33,7 @@ const AuthLayout: React.FC<{
                 aria-label="Normalite EDGE home"
                 className="mkt-focus inline-flex items-center gap-2.5"
             >
-                <img
-                    src="/NormaliteEdgeLogo.svg"
-                    alt=""
-                    width={38}
-                    height={38}
-                    className="size-[32px] min-[560px]:size-[38px]"
-                />
-                <span className="whitespace-nowrap font-serif text-[16px] font-semibold tracking-[-0.015em] text-[#1a0e0e] min-[560px]:text-[20px]">
-                    Normalite EDGE
-                </span>
+                <BrandLockup />
             </Link>
             <Link
                 to="/"
