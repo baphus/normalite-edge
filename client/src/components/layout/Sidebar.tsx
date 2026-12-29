@@ -58,7 +58,7 @@ const navGroups: NavGroup[] = [
         label: 'Review',
         roles: ['REVIEWEE'],
         items: [
-            { name: 'Study Hub', href: '/study', icon: BookOpen, roles: ['REVIEWEE'] },
+            { name: 'Study', href: '/study', icon: BookOpen, roles: ['REVIEWEE'] },
             { name: 'Exams', href: '/exams', icon: FileText, roles: ['REVIEWEE'] },
         ],
     },

@@ -293,7 +293,7 @@ const StudySessionPage: React.FC = () => {
                     <p className="text-xs text-slate-400">This deck has no cards yet.</p>
                 </div>
                 <Button variant="outline" size="sm" className="h-8 text-xs font-semibold" onClick={() => navigate('/study')}>
-                    <ArrowLeft size={13} className="mr-1" /> Back to Study Hub
+                    <ArrowLeft size={13} className="mr-1" /> Back to Study
                 </Button>
             </div>
         );
@@ -374,7 +374,7 @@ const StudySessionPage: React.FC = () => {
                             size="icon"
                             onClick={() => navigate('/study')}
                             className="h-8 w-8 shrink-0 rounded-lg text-slate-500 hover:text-slate-700"
-                            aria-label="Back to Study Hub"
+                            aria-label="Back to Study"
                         >
                             <ArrowLeft size={16} />
                         </Button>
@@ -446,7 +446,7 @@ const StudySessionPage: React.FC = () => {
                         size="icon"
                         onClick={() => navigate('/study')}
                         className="h-8 w-8 shrink-0 rounded-lg text-slate-500 hover:text-slate-700"
-                        aria-label="Back to Study Hub"
+                        aria-label="Back to Study"
                     >
                         <ArrowLeft size={16} />
                     </Button>
@@ -611,7 +611,7 @@ const StudySessionPage: React.FC = () => {
                     size="icon"
                     onClick={() => navigate('/study')}
                     className="h-8 w-8 shrink-0 rounded-lg text-slate-500 hover:text-slate-700"
-                    aria-label="Back to Study Hub"
+                    aria-label="Back to Study"
                 >
                     <ArrowLeft size={16} />
                 </Button>

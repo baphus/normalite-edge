@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
  * swaps its wordmark for a section name on a sub-screen.
  */
 const TITLES: Array<[prefix: string, title: string]> = [
-    ['/study', 'Study Hub'],
+    ['/study', 'Study'],
     ['/exams', 'Exams'],
     ['/manage-exams', 'Exams'],
     ['/calendar', 'Calendar'],

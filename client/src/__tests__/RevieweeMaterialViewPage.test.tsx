@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '@/lib/axios';
 import RevieweeMaterialViewPage from '@/pages/RevieweeMaterialViewPage';
+import { MotionProvider } from '@/providers/MotionProvider';
 
 vi.mock('@/lib/axios', () => ({
     default: {
@@ -58,11 +59,13 @@ const MOCK_DECK = {
 
 const renderPage = () =>
     render(
-        <MemoryRouter initialEntries={['/study/deck-1/view']}>
-            <Routes>
-                <Route path="/study/:id/view" element={<RevieweeMaterialViewPage />} />
-            </Routes>
-        </MemoryRouter>,
+        <MotionProvider>
+            <MemoryRouter initialEntries={['/study/deck-1/view']}>
+                <Routes>
+                    <Route path="/study/:id/view" element={<RevieweeMaterialViewPage />} />
+                </Routes>
+            </MemoryRouter>
+        </MotionProvider>,
     );
 
 beforeEach(() => {
@@ -89,7 +92,7 @@ describe('RevieweeMaterialViewPage', () => {
 
         const heading = await screen.findByRole('heading', { level: 1 });
         expect(heading).toHaveTextContent('Gen Ed Set A');
-        expect(screen.getByText('1 card')).toBeInTheDocument();
+        expect(screen.getByText(/1 card/)).toBeInTheDocument();
         expect(screen.getByText('Core concepts for the LET.')).toBeInTheDocument();
     });
 
@@ -108,9 +111,93 @@ describe('RevieweeMaterialViewPage', () => {
     it('renders a question with its correct answer and rationalization', async () => {
         renderPage();
 
-        expect(await screen.findByText('What is 2 + 2?')).toBeInTheDocument();
-        expect(screen.getByText('B. 4')).toBeInTheDocument();
-        expect(screen.getByText('Basic arithmetic.')).toBeInTheDocument();
+        const list = await screen.findByRole('region', { name: 'Questions' });
+        expect(within(list).getByText('What is 2 + 2?')).toBeInTheDocument();
+        expect(within(list).getByText('B. 4')).toBeInTheDocument();
+        expect(within(list).getByText('Basic arithmetic.')).toBeInTheDocument();
+    });
+
+    it('hides and restores every answer from the sticky pill toggle', async () => {
+        renderPage();
+
+        const list = await screen.findByRole('region', { name: 'Questions' });
+        const toggle = screen.getByRole('button', { name: 'Hide answers' });
+        expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        fireEvent.click(toggle);
+
+        const show = screen.getByRole('button', { name: 'Show answers' });
+        expect(show).toHaveAttribute('aria-pressed', 'true');
+        expect(within(list).queryByText('B. 4')).not.toBeInTheDocument();
+        expect(within(list).queryByText('Basic arithmetic.')).not.toBeInTheDocument();
+
+        // Hiding only removes answers; question cards stay static.
+        expect(within(list).getByText('What is 2 + 2?')).toBeInTheDocument();
+        expect(within(list).queryByRole('button')).not.toBeInTheDocument();
+
+        fireEvent.click(show);
+        expect(within(list).getByText('B. 4')).toBeInTheDocument();
+        expect(within(list).getByText('Basic arithmetic.')).toBeInTheDocument();
+    });
+
+    it('flips the preview card, advances it, and resets back to the question', async () => {
+        vi.mocked(api.get).mockResolvedValue({
+            data: {
+                data: {
+                    ...MOCK_DECK,
+                    questions: [
+                        ...MOCK_DECK.questions,
+                        {
+                            id: 'q-2',
+                            orderNo: 2,
+                            questionText: 'What is the capital of the Philippines?',
+                            choiceA: 'Cebu',
+                            choiceB: 'Davao',
+                            choiceC: 'Manila',
+                            choiceD: 'Baguio',
+                            correctChoice: 'C',
+                            rationalization: 'Manila is the capital.',
+                        },
+                    ],
+                },
+            },
+        });
+
+        renderPage();
+
+        const preview = await screen.findByRole('region', { name: 'Flashcard preview' });
+        const frontQuestion = within(preview).getByText('What is 2 + 2?');
+        const backAnswer = within(preview).getByText('B. 4');
+        const backRationale = within(preview).getByText('Basic arithmetic.');
+        expect(frontQuestion.closest('[aria-hidden="true"]')).toBeNull();
+        expect(backAnswer.closest('[aria-hidden="true"]')).not.toBeNull();
+        expect(backRationale.closest('[aria-hidden="true"]')).not.toBeNull();
+        expect(within(preview).getByText('1 / 2')).toBeInTheDocument();
+
+        const flipButton = within(preview).getByRole('button', { name: /show answer/i });
+        expect(flipButton).toHaveAttribute('data-flipped', 'false');
+        fireEvent.click(flipButton);
+        expect(within(preview).getByRole('button', { name: /show question/i })).toHaveAttribute(
+            'data-flipped',
+            'true',
+        );
+        expect(frontQuestion.closest('[aria-hidden="true"]')).not.toBeNull();
+        expect(backAnswer.closest('[aria-hidden="true"]')).toBeNull();
+        expect(backRationale.closest('[aria-hidden="true"]')).toBeNull();
+
+        fireEvent.click(within(preview).getByRole('button', { name: 'Next flashcard' }));
+        expect(within(preview).getByRole('button', { name: /show answer/i })).toHaveAttribute(
+            'data-flipped',
+            'false',
+        );
+        expect(
+            within(preview)
+                .getByText('What is the capital of the Philippines?')
+                .closest('[aria-hidden="true"]'),
+        ).toBeNull();
+        expect(
+            within(preview).getByText('C. Manila').closest('[aria-hidden="true"]'),
+        ).not.toBeNull();
+        expect(within(preview).getByText('2 / 2')).toBeInTheDocument();
     });
 
     it('shows an error state with retry when the fetch fails', async () => {
