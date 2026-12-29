@@ -74,6 +74,14 @@ describe('errorHandler Prisma constraint mapping', () => {
         errorHandler(makePrismaError('P2023') as any, {} as any, res, (() => {}) as any);
         assert.equal(res.statusCode, 400);
     });
+
+    it('maps connectivity errors to 503', () => {
+        for (const code of ['P1001', 'P1017']) {
+            const res = makeRes();
+            errorHandler(makePrismaError(code) as any, {} as any, res, (() => {}) as any);
+            assert.equal(res.statusCode, 503);
+        }
+    });
 });
 
 describe('splitName', () => {

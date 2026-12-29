@@ -71,6 +71,17 @@ export const errorHandler = (
                 message: 'The service is temporarily unavailable. Please try again shortly.',
             });
         }
+
+        // Connectivity failures (Supabase pooler closed/idle-dropped the
+        // connection or is unreachable) are transient infrastructure, not
+        // application faults — answer 503 instead of logging a 500 stack.
+        if (['P1000', 'P1001', 'P1002', 'P1008', 'P1017'].includes(prismaError.code)) {
+            logger.error(`DATABASE UNREACHABLE (${prismaError.code}): ${err.message.split('\n')[0]}`);
+            return res.status(503).json({
+                success: false,
+                message: 'The service is temporarily unavailable. Please try again shortly.',
+            });
+        }
     }
 
     // Handle JWT errors
