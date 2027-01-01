@@ -16,6 +16,7 @@ import {
     PartyPopper,
     Waves,
     CloudOff,
+    Bell,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -35,6 +36,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
+import { useStreakContextOptional } from '@/contexts/StreakContext';
+import { StreakReminderControls } from '@/components/streak/StreakReminderControls';
 import { useSyncStatus } from '@/hooks/useSyncStatus';
 import api from '@/lib/axios';
 import { queryClient } from '@/lib/queryClient';
@@ -84,6 +87,8 @@ const GoogleIcon: React.FC<{ className?: string }> = ({ className }) => (
 const SettingsPage: React.FC = () => {
     const { user, logout } = useAuth();
     const isAdmin = user?.role === 'ADMIN';
+    const streak = useStreakContextOptional();
+    const showStreakReminders = Boolean(streak) && user?.role === 'REVIEWEE';
 
     const [activeSection, setActiveSection] = useState<Section>('security');
 
@@ -616,6 +621,28 @@ const SettingsPage: React.FC = () => {
                                 </div>
                             </CardContent>
                         </Card>
+
+                        {/* ── Streak reminders card ── */}
+                        {showStreakReminders && (
+                            <Card className="rounded-xl border-slate-100 shadow-sm overflow-hidden bg-white">
+                                <CardContent className="p-5 space-y-4">
+                                    <div className="flex items-center gap-2.5">
+                                        <Bell size={15} className="text-slate-500 shrink-0" />
+                                        <div>
+                                            <p className="text-sm font-semibold text-slate-900">
+                                                Streak reminders &amp; browser alerts
+                                            </p>
+                                            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                                                Choose whether to receive gentle streak nudges. Browser alerts
+                                                are optional and can be turned off at any time.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="border-t border-slate-100" />
+                                    <StreakReminderControls showHeading={false} />
+                                </CardContent>
+                            </Card>
+                        )}
 
                         {/* ── Offline study & sync card ── */}
                         <Card className="rounded-xl border-slate-100 shadow-sm overflow-hidden bg-white">

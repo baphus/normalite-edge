@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { Bell, Plus } from 'lucide-react';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { preloadRoute } from '@/lib/routePrefetch';
-import { cn } from '@/lib/utils';
 
 /* ─── Route → title ─────────────────────────────────────────────────── */
 
@@ -51,7 +50,6 @@ const MobileTopBar: React.FC = () => {
     const { pathname } = useLocation();
     const { unreadCount } = useNotifications();
     const title = titleFor(pathname);
-    const isWordmark = title === 'Normalite EDGE';
 
     return (
         <header
@@ -71,14 +69,7 @@ const MobileTopBar: React.FC = () => {
                 <Plus className="h-6 w-6" aria-hidden="true" strokeWidth={1.9} />
             </Link>
 
-            <span
-                className={cn(
-                    'min-w-0 flex-1 truncate text-center',
-                    isWordmark
-                        ? 'font-serif text-[22px] font-semibold tracking-[-0.026em] leading-none text-flow-ink'
-                        : 'text-[17px] font-semibold tracking-[-0.02em] leading-none text-flow-ink',
-                )}
-            >
+            <span className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold leading-none tracking-[-0.02em] text-flow-ink">
                 {title}
             </span>
 

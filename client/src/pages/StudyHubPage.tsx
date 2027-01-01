@@ -90,7 +90,7 @@ const DeckCard: React.FC<{ deck: StudyDeck }> = ({ deck }) => (
         </div>
 
         <h3
-            className="mt-2 line-clamp-2 font-serif text-[15px] font-semibold leading-[1.2] tracking-[-0.01em] text-flow-ink"
+            className="mt-2 line-clamp-2 text-[15px] font-semibold leading-[1.2] tracking-[-0.01em] text-flow-ink"
             title={deck.title}
         >
             {deck.title}
@@ -217,7 +217,7 @@ const StudyHubPage: React.FC = () => {
     return (
         <div className="flex flex-col gap-4 pb-6 font-lexend">
             <header>
-                <h1 className="font-serif text-[22px] font-semibold leading-[1.1] tracking-[-0.02em] text-flow-ink">
+                <h1 className="text-[22px] font-semibold leading-[1.1] tracking-[-0.02em] text-flow-ink">
                     Study
                 </h1>
                 <p className="mt-1 text-xs text-flow-muted">
@@ -232,7 +232,7 @@ const StudyHubPage: React.FC = () => {
                         <span className="inline-flex h-6 w-6 items-center justify-center rounded-[8px] bg-[#F1E4DA] text-primary">
                             <Layers className="h-3 w-3" aria-hidden="true" />
                         </span>
-                        <p className="mt-2 font-serif text-[19px] font-semibold leading-none tabular-nums text-flow-ink">
+                        <p className="mt-2 text-[19px] font-semibold leading-none tabular-nums text-flow-ink">
                             {decks.length}
                         </p>
                         <p className="mt-1 text-[11px] text-flow-muted">Decks</p>
@@ -241,7 +241,7 @@ const StudyHubPage: React.FC = () => {
                         <span className="inline-flex h-6 w-6 items-center justify-center rounded-[8px] bg-flow-gold-soft text-primary">
                             <BookOpen className="h-3 w-3" aria-hidden="true" />
                         </span>
-                        <p className="mt-2 font-serif text-[19px] font-semibold leading-none tabular-nums text-flow-ink">
+                        <p className="mt-2 text-[19px] font-semibold leading-none tabular-nums text-flow-ink">
                             {totalCards}
                         </p>
                         <p className="mt-1 text-[11px] text-flow-muted">Cards</p>
@@ -250,7 +250,7 @@ const StudyHubPage: React.FC = () => {
                         <span className="inline-flex h-6 w-6 items-center justify-center rounded-[8px] bg-[#FBF0DC] text-primary">
                             <Flame className="h-3 w-3" aria-hidden="true" />
                         </span>
-                        <p className="mt-2 font-serif text-[19px] font-semibold leading-none tabular-nums text-flow-ink">
+                        <p className="mt-2 text-[19px] font-semibold leading-none tabular-nums text-flow-ink">
                             {streakCount}
                         </p>
                         <p className="mt-1 text-[11px] text-flow-muted">Day streak</p>

@@ -406,7 +406,7 @@ export const RevieweeProfileSetup: React.FC<RevieweeProfileSetupProps> = ({
                                     {introIndex === 2 && <DailyPreview />}
                                 </div>
                                 <div className="text-center">
-                                    <h1 className="text-balance font-serif text-[clamp(1.75rem,5vw,2rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-[#230f0f]">
+                                    <h1 className="text-balance text-[clamp(1.75rem,5vw,2rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-[#230f0f]">
                                         {INTRO_SCREENS[introIndex].title}
                                     </h1>
                                     <p className="mx-auto mt-2.5 max-w-[330px] text-sm leading-relaxed text-[#6B5750]">
@@ -450,7 +450,7 @@ export const RevieweeProfileSetup: React.FC<RevieweeProfileSetupProps> = ({
                             className="flex flex-1 flex-col"
                         >
                             <div className="flex-1 py-4">
-                                <h1 className="font-serif text-[clamp(1.65rem,4.6vw,1.9rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-[#230f0f]">
+                                <h1 className="text-[clamp(1.65rem,4.6vw,1.9rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-[#230f0f]">
                                     {profileScreen.title}
                                 </h1>
                                 <p className="mt-1.5 text-sm leading-relaxed text-[#6B5750]">

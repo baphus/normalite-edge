@@ -17,7 +17,7 @@ const BrandLockup: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
         <span className="flex min-w-0 flex-col">
             <span
                 className={cn(
-                    'whitespace-nowrap font-serif font-bold uppercase leading-none tracking-[-0.012em] text-primary',
+                    'whitespace-nowrap font-lexend font-semibold uppercase leading-none tracking-[-0.012em] text-primary',
                     compact ? 'text-[18px]' : 'text-[14px] min-[560px]:text-[20px]',
                 )}
             >

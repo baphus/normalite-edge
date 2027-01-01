@@ -13,6 +13,8 @@ interface StartStreakModalProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSelect: (choice: 'daily-question' | 'study-deck' | 'take-exam') => void;
+    title?: string;
+    description?: string;
 }
 
 const OPTIONS = [
@@ -21,8 +23,8 @@ const OPTIONS = [
         icon: HelpCircle,
         title: 'Daily Question',
         description: "Answer today's question",
-        color: 'text-orange-500',
-        bg: 'bg-orange-50',
+        color: 'text-streak-ember-deep',
+        bg: 'bg-streak-ember-soft',
     },
     {
         id: 'study-deck' as const,
@@ -46,6 +48,8 @@ export const StartStreakModal: React.FC<StartStreakModalProps> = ({
     open,
     onOpenChange,
     onSelect,
+    title = 'Start your streak',
+    description = 'Choose an activity to start building your streak',
 }) => {
     const handleSelect = (choice: 'daily-question' | 'study-deck' | 'take-exam') => {
         onSelect(choice);
@@ -57,12 +61,10 @@ export const StartStreakModal: React.FC<StartStreakModalProps> = ({
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
-                        <Flame className="h-5 w-5 text-orange-500" />
-                        Start your streak
+                        <Flame className="h-5 w-5 text-streak-ember" />
+                        {title}
                     </DialogTitle>
-                    <DialogDescription>
-                        Choose an activity to start building your streak
-                    </DialogDescription>
+                    <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
 
                 <div className="flex flex-col gap-2 pt-2">

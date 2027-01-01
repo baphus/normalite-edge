@@ -340,7 +340,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ stats }) => {
             {/* ── HEADER ──────────────────────────────────────────────────── */}
             <div data-guide="dashboard-header" className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
-                    <h1 className="font-serif text-xl font-bold text-gray-900 tracking-tight">
+                    <h1 className="text-xl font-semibold text-gray-900 tracking-tight">
                         {getGreeting()}, Admin
                     </h1>
                     <p className="text-[11px] text-gray-400 mt-0.5 font-mono">{formatDate()}</p>

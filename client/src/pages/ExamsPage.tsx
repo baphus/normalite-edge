@@ -187,7 +187,7 @@ const ScoreDial: React.FC<{ score: number; size?: number }> = ({ score, size = 4
                     strokeDashoffset={offset}
                 />
             </svg>
-            <span className={cn('absolute font-serif text-[13px] font-semibold tabular-nums', scoreTextClass[tone])}>
+            <span className={cn('absolute text-[13px] font-semibold tabular-nums', scoreTextClass[tone])}>
                 {Math.round(clamped)}
             </span>
         </span>
@@ -238,7 +238,7 @@ function ActiveExamCard({
                         {exam.subject || exam.category}
                     </span>
                 </div>
-                <h3 className="mt-1 font-serif text-[17px] font-semibold leading-[1.2] tracking-[-0.01em] text-flow-ink">
+                <h3 className="mt-1 text-[17px] font-semibold leading-[1.2] tracking-[-0.01em] text-flow-ink">
                     {exam.title}
                 </h3>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-flow-muted">
@@ -578,7 +578,7 @@ const ExamsPage: React.FC = () => {
     return (
         <div className="flex flex-col gap-4 pb-6 font-lexend">
             <header>
-                <h1 className="font-serif text-[22px] font-semibold leading-[1.1] tracking-[-0.02em] text-flow-ink">
+                <h1 className="text-[22px] font-semibold leading-[1.1] tracking-[-0.02em] text-flow-ink">
                     Mock exams
                 </h1>
                 <p className="mt-1 text-xs text-flow-muted">

@@ -27,7 +27,7 @@ const ForgotPasswordPage: React.FC = () => (
     >
         <div className="space-y-6">
             <section className="space-y-3">
-                <h2 className="font-serif text-lg font-semibold text-[#1A0E0E]">
+                <h2 className="text-lg font-semibold text-[#1A0E0E]">
                     If you use a @cnu.edu.ph account
                 </h2>
                 <p className="text-sm leading-relaxed text-[#6B5B5B]">
@@ -41,7 +41,7 @@ const ForgotPasswordPage: React.FC = () => (
             <div className="h-px bg-[#e6ddd3]" />
 
             <section className="space-y-3">
-                <h2 className="font-serif text-lg font-semibold text-[#1A0E0E]">
+                <h2 className="text-lg font-semibold text-[#1A0E0E]">
                     If you are an external reviewer or partner
                 </h2>
                 <div className="flex items-start gap-2 rounded-lg border border-[#e6ddd3] bg-white/60 p-3 text-sm leading-relaxed text-[#3d2c2c]">

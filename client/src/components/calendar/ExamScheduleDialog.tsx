@@ -139,12 +139,12 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             {/* Match the conference wizard's dialog dimensions and radius */}
-            <DialogContent className="sm:max-w-md rounded-2xl">
+            <DialogContent className="sm:max-w-md rounded-xl">
                 <DialogHeader>
-                    <DialogTitle className="text-base font-bold text-gray-900">
+                    <DialogTitle className="text-base font-semibold text-slate-900">
                         New Exam
                     </DialogTitle>
-                    <DialogDescription className="text-xs text-gray-400">
+                    <DialogDescription className="text-xs text-slate-500">
                         Create a draft exam and set its schedule. You'll add questions in the editor next.
                     </DialogDescription>
                 </DialogHeader>
@@ -152,7 +152,7 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
                 <div className="space-y-4">
                     {/* Title */}
                     <div className="space-y-1.5">
-                        <Label htmlFor="exam-title" className="text-xs font-medium text-gray-600">
+                        <Label htmlFor="exam-title" className="text-xs font-medium text-slate-600">
                             Title
                         </Label>
                         <Input
@@ -167,7 +167,7 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
 
                     {/* Subject */}
                     <div className="space-y-1.5">
-                        <Label htmlFor="exam-subject" className="text-xs font-medium text-gray-600">
+                        <Label htmlFor="exam-subject" className="text-xs font-medium text-slate-600">
                             Subject
                         </Label>
                         <Input
@@ -182,7 +182,7 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
 
                     {/* Time Limit */}
                     <div className="space-y-1.5">
-                        <Label htmlFor="exam-time-limit" className="text-xs font-medium text-gray-600">
+                        <Label htmlFor="exam-time-limit" className="text-xs font-medium text-slate-600">
                             Time Limit (minutes)
                         </Label>
                         <Input
@@ -198,7 +198,7 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
 
                     {/* Program Track — single-select pill buttons */}
                     <div className="space-y-2">
-                        <p className="text-xs font-medium text-gray-600">Program Track</p>
+                        <p className="text-xs font-medium text-slate-600">Program Track</p>
                         <div className="flex flex-wrap gap-1.5">
                             <button
                                 type="button"
@@ -207,7 +207,7 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
                                     'px-2.5 py-1 rounded-full text-xs font-medium border transition-all',
                                     programTrack === null
                                         ? 'bg-primary text-white border-primary shadow-sm'
-                                        : 'bg-white text-gray-600 border-gray-200 hover:border-primary/50 hover:text-primary',
+                                        : 'bg-white text-slate-600 border-slate-200 hover:border-primary/50 hover:text-primary',
                                 )}
                             >
                                 All Programs
@@ -221,7 +221,7 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
                                         'px-2.5 py-1 rounded-full text-xs font-medium border transition-all',
                                         programTrack === pt.id
                                             ? 'bg-primary text-white border-primary shadow-sm'
-                                            : 'bg-white text-gray-600 border-gray-200 hover:border-primary/50 hover:text-primary',
+                                            : 'bg-white text-slate-600 border-slate-200 hover:border-primary/50 hover:text-primary',
                                     )}
                                 >
                                     {pt.label}
@@ -232,8 +232,8 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
 
                     {/* Opens */}
                     <div className="space-y-1.5">
-                        <p className="text-xs font-medium text-gray-600">Opens</p>
-                        <p className="text-[11px] text-gray-400">Times are Philippine Time (Asia/Manila).</p>
+                        <p className="text-xs font-medium text-slate-600">Opens</p>
+                        <p className="text-xs text-slate-500">Times are Philippine Time (Asia/Manila).</p>
                         <DateTimePicker
                             value={opensValue}
                             onChange={setOpensValue}
@@ -243,14 +243,14 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
 
                     {/* Deadline (optional) */}
                     <div className="space-y-1.5">
-                        <p className="text-xs font-medium text-gray-600">
-                            Deadline <span className="text-gray-400 font-normal">(optional)</span>
+                        <p className="text-xs font-medium text-slate-600">
+                            Deadline <span className="text-slate-500 font-normal">(optional)</span>
                         </p>
                         {!showDeadline ? (
                             <button
                                 type="button"
                                 onClick={() => setShowDeadline(true)}
-                                className="flex items-center gap-1.5 rounded text-xs font-semibold text-gray-400 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                className="flex items-center gap-1.5 rounded text-xs font-semibold text-slate-500 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                             >
                                 <Plus size={12} /> Add deadline
                             </button>
@@ -271,7 +271,7 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
                                         setShowDeadline(false);
                                         setDeadlineValue('');
                                     }}
-                                    className="flex items-center gap-1 rounded text-xs font-semibold text-gray-400 transition-colors hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                    className="flex items-center gap-1 rounded text-xs font-semibold text-slate-500 transition-colors hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                 >
                                     <X size={11} /> Remove deadline
                                 </button>
@@ -285,7 +285,7 @@ export const ExamScheduleDialog: React.FC<ExamScheduleDialogProps> = ({
                     <Button
                         variant="ghost"
                         size="sm"
-                        className="text-xs text-gray-500 hover:text-gray-700"
+                        className="text-xs text-slate-500 hover:text-slate-700"
                         onClick={() => onOpenChange(false)}
                     >
                         Cancel

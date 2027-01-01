@@ -12,6 +12,7 @@ import {
     CheckCheck,
     RefreshCw,
     Inbox,
+    Flame,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +21,7 @@ import { useNotifications, type NotificationItem } from '@/contexts/Notification
 
 // ─── types & helpers ─────────────────────────────────────────────────────────
 
-type FilterKey = 'all' | 'unread' | 'exam' | 'material' | 'conference' | 'user' | 'system';
+type FilterKey = 'all' | 'unread' | 'exam' | 'material' | 'conference' | 'streak' | 'user' | 'system';
 
 const FILTERS: { key: FilterKey; label: string }[] = [
     { key: 'all',        label: 'All' },
@@ -28,12 +29,14 @@ const FILTERS: { key: FilterKey; label: string }[] = [
     { key: 'exam',       label: 'Exams' },
     { key: 'material',   label: 'Materials' },
     { key: 'conference', label: 'Conferences' },
+    { key: 'streak',     label: 'Streak' },
     { key: 'user',       label: 'Users' },
     { key: 'system',     label: 'System' },
 ];
 
 function resolveCategory(n: NotificationItem): FilterKey {
     const t = (n.entityType ?? n.type ?? '').toLowerCase();
+    if (t.includes('streak')) return 'streak';
     if (t.includes('exam') || t.includes('attempt') || t.includes('quiz'))                              return 'exam';
     if (t.includes('deck') || t.includes('material') || t.includes('study'))                          return 'material';
     if (t.includes('conference') || t.includes('meeting') || t.includes('session') || t.includes('zoom') || t.includes('video')) return 'conference';
@@ -74,6 +77,7 @@ function NotifIcon({ type, entityType }: Pick<NotificationItem, 'type' | 'entity
     if (cat === 'exam')       return <FileText className={cn(cls, 'text-violet-500')} />;
     if (cat === 'material')   return <BookOpen  className={cn(cls, 'text-blue-500')} />;
     if (cat === 'conference') return <Video     className={cn(cls, 'text-sky-500')} />;
+    if (cat === 'streak')     return <Flame     className={cn(cls, 'text-streak-ember-deep')} />;
     if (cat === 'user')       return <Users     className={cn(cls, 'text-emerald-500')} />;
     const t = type.toLowerCase();
     if (t === 'success')    return <CheckCircle2 className={cn(cls, 'text-green-500')} />;
@@ -88,6 +92,7 @@ const ICON_BG: Record<FilterKey, string> = {
     exam:       'bg-violet-50',
     material:   'bg-blue-50',
     conference: 'bg-sky-50',
+    streak:     'bg-streak-ember-soft',
     user:       'bg-emerald-50',
     system:     'bg-amber-50',
 };
@@ -98,6 +103,7 @@ const BADGE_COLOR: Record<FilterKey, string> = {
     exam:       'bg-violet-100 text-violet-600',
     material:   'bg-blue-100 text-blue-600',
     conference: 'bg-sky-100 text-sky-600',
+    streak:     'bg-streak-ember-soft text-streak-ember-deep',
     user:       'bg-emerald-100 text-emerald-600',
     system:     'bg-amber-100 text-amber-600',
 };
@@ -182,7 +188,7 @@ const NotificationsPage: React.FC = () => {
 
     // tab counts
     const counts = useMemo(() => {
-        const c = { all: 0, unread: 0, exam: 0, material: 0, conference: 0, user: 0, system: 0 } as Record<FilterKey, number>;
+        const c = { all: 0, unread: 0, exam: 0, material: 0, conference: 0, streak: 0, user: 0, system: 0 } as Record<FilterKey, number>;
         enriched.forEach(n => {
             c.all++;
             if (!n.isRead) c.unread++;

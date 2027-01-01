@@ -54,7 +54,7 @@ const AuthLayout: React.FC<{
             >
                 <div className="flex flex-col justify-center px-[22px] py-9 min-[560px]:px-10 min-[560px]:py-12 lg:px-[clamp(40px,5vw,64px)]">
                     <div className={`mx-auto w-full ${wide ? 'max-w-[560px]' : 'max-w-[420px]'}`}>
-                        <h1 className="text-balance font-serif text-[clamp(2rem,3.4vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-[#1a0e0e]">
+                        <h1 className="text-balance text-[clamp(2rem,3.4vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-[#1a0e0e]">
                             {title}
                         </h1>
                         <p className="mt-3 text-[15px] leading-[1.6] text-[#6b5750]">{subtitle}</p>
@@ -74,7 +74,7 @@ const AuthLayout: React.FC<{
                     />
                     <div className="relative">
                         <span aria-hidden="true" className="block h-1 w-10 rounded-full bg-[#f2b744]" />
-                        <h2 className="mt-6 text-balance font-serif text-[clamp(2rem,2.8vw,2.6rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-[#fdf5ee]">
+                        <h2 className="mt-6 text-balance text-[clamp(2rem,2.8vw,2.6rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-[#fdf5ee]">
                             Excellence, one review day at a time.
                         </h2>
                         <ul className="mt-8 grid gap-4">
@@ -101,7 +101,7 @@ const AuthLayout: React.FC<{
                             height={32}
                             className="size-8 rounded-full bg-[#f7f4ee] p-1"
                         />
-                        <span className="font-serif text-[15px] font-semibold text-[#fbf7f1]">
+                        <span className="text-[15px] font-semibold text-[#fbf7f1]">
                             Normalite EDGE
                         </span>
                     </div>

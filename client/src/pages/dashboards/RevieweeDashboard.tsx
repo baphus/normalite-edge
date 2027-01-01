@@ -16,6 +16,7 @@ import { Achievements } from '@/components/Achievements';
 import { useStreakContext } from '@/contexts/StreakContext';
 import { subjectLabel } from '@/lib/subjectLabel';
 import { StartStreakModal } from '@/components/StartStreakModal';
+import { StreakSheet } from '@/components/streak/StreakSheet';
 import type { RevieweeStats } from '@/components/dashboard/reviewee/types';
 
 interface RevieweeDashboardProps {
@@ -42,12 +43,22 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
     const average = Math.round(Number(stats?.overallAverage ?? 0));
     const submittedCount = recentAttempts.filter((a) => a.status === 'SUBMITTED').length;
 
-    const { streakCount, longestStreak, activeDays, completedTotal, refetchStreak } =
-        useStreakContext();
+    const {
+        streakCount,
+        longestStreak,
+        activeDays,
+        completedTotal,
+        refetchStreak,
+        state,
+        snowDays,
+        endedStreak,
+    } = useStreakContext();
     const daily = useDailyQuestion(refetchStreak);
     const navigate = useNavigate();
 
     const [streakModalOpen, setStreakModalOpen] = useState(false);
+    const [streakSheetOpen, setStreakSheetOpen] = useState(false);
+    const streakEnded = state === 'ENDED';
 
     const formatDateTime = (dateValue: string) => {
         const date = new Date(dateValue);
@@ -144,18 +155,18 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
               : 'Start with one small win.';
 
     return (
-        <div className="flex flex-col gap-2.5 pb-6 font-lexend">
+        <div className="flex flex-col gap-3 pb-6 font-lexend">
             {/* ── Header: greeting + date + streak pill ── */}
             <header data-guide="dashboard-header" className="flex items-center gap-2.5">
                 <span
                     aria-hidden="true"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-serif text-sm font-semibold text-secondary"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-secondary"
                 >
                     {firstName.charAt(0).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2">
-                        <h1 className="truncate text-[13.5px] font-semibold leading-tight text-flow-ink">
+                        <h1 className="truncate text-[18px] font-semibold leading-tight tracking-tight text-flow-ink">
                             {greeting}, {firstName}
                         </h1>
                         <p className="hidden text-sm text-flow-muted lg:block">
@@ -165,21 +176,23 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                     <p className="text-xs leading-snug text-flow-muted">{dateLabel}</p>
                 </div>
                 {streakCount > 0 ? (
-                    <span
-                        aria-label={`${streakCount}-day streak`}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#EFD28F] bg-flow-gold-soft px-2.5 py-1 text-xs font-semibold leading-tight text-[#5A3D00]"
+                    <button
+                        type="button"
+                        onClick={() => setStreakSheetOpen(true)}
+                        aria-label={`${streakCount}-day streak. View streak details`}
+                        className="press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-streak-gold/70 bg-streak-ember-soft px-2.5 text-xs font-semibold leading-tight text-streak-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
-                        <Flame className="h-[13px] w-[13px] text-primary" aria-hidden="true" />
+                        <Flame className="h-[13px] w-[13px] text-streak-ember-deep" aria-hidden="true" />
                         {streakCount}
-                    </span>
+                    </button>
                 ) : (
                     <button
                         type="button"
                         onClick={() => setStreakModalOpen(true)}
-                        className="press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-[#EFD28F] bg-flow-gold-soft px-2.5 text-xs font-semibold text-[#5A3D00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                        className="press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-streak-gold/70 bg-streak-ember-soft px-2.5 text-xs font-semibold text-streak-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
-                        <Flame className="h-[13px] w-[13px] text-primary" aria-hidden="true" />
-                        Start streak
+                        <Flame className="h-[13px] w-[13px] text-streak-ember-deep" aria-hidden="true" />
+                        {streakEnded ? 'Start again' : 'Start streak'}
                     </button>
                 )}
             </header>
@@ -189,9 +202,9 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                 challenge renders exactly once, so DailyChallenge mounts a
                 single #daily-challenge node (one fetch, one tour target).
                 StatTiles and the side panel are desktop-only. */}
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.4fr_1fr] lg:gap-3">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:items-start">
                 {/* Main column */}
-                <section data-guide="dashboard-primary-panel" className="flex flex-col gap-2.5 sm:gap-3">
+                <section data-guide="dashboard-primary-panel" className="flex flex-col gap-3">
                     <TodayPlan
                         daily={daily}
                         studyTitle={studyTitle}
@@ -216,6 +229,10 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                             completedTotal={completedTotal}
                             activeDays={activeDays}
                             onStartStreak={() => setStreakModalOpen(true)}
+                            onOpenDetails={() => setStreakSheetOpen(true)}
+                            snowDates={snowDays.protectedDates}
+                            state={state}
+                            endedStreak={endedStreak}
                         />
                     </div>
 
@@ -223,7 +240,7 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
 
                     <Link
                         to="/exams"
-                        className="press flex min-h-[44px] items-center gap-2.5 rounded-[18px] border border-flow-border bg-white px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                        className="press flex min-h-[44px] items-center gap-2.5 rounded-[20px] border border-flow-border bg-white px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
                         <span className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[#F1E4DA] text-primary">
                             <CalendarDays className="h-4 w-4" aria-hidden="true" />
@@ -248,14 +265,12 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                         />
                     </div>
 
-                    {/* Recent attempts */}
-                    <RecentAttempts attempts={recentAttempts} maxVisible={3} />
                 </section>
 
-                {/* Sidebar (desktop only) */}
-                <div data-guide="dashboard-side-panel" className="hidden flex-col gap-3 lg:flex">
-                    {/* Upcoming exams */}
-                    <div>
+                {/* Side column: upcoming panels on desktop, achievements on every size */}
+                <div data-guide="dashboard-side-panel" className="flex flex-col gap-3">
+                    {/* Upcoming exams (desktop only) */}
+                    <div className="hidden lg:block">
                         <SectionLabel
                             action={
                                 <Link to="/exams" className="text-xs font-semibold text-primary hover:underline">
@@ -264,11 +279,11 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                             }
                         >
                             <span className="inline-flex items-center gap-1.5">
-                                <CalendarClock className="h-3 w-3 text-emerald-600" /> Upcoming exams
+                                <CalendarClock className="h-3 w-3 text-primary" /> Upcoming exams
                             </span>
                         </SectionLabel>
-                        <Card>
-                            <CardContent className="divide-y divide-slate-200 p-0">
+                        <Card className="rounded-[20px] border-flow-border bg-white shadow-none">
+                            <CardContent className="divide-y divide-flow-border p-0">
                                 {upcomingExams.length > 0 ? (
                                     upcomingExams.slice(0, 5).map((exam) => {
                                         const subject = subjectLabel(exam.subject);
@@ -276,22 +291,22 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                                             <Link
                                                 key={exam.id}
                                                 to="/exams"
-                                                className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
+                                                className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[#FBF7F1]"
                                             >
-                                                <div className="shrink-0 rounded-lg bg-slate-100 p-2 text-slate-500">
+                                                <div className="shrink-0 rounded-[10px] bg-[#F1E4DA] p-2 text-primary">
                                                     <CalendarClock className="h-3.5 w-3.5" />
                                                 </div>
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="truncate text-sm font-semibold text-slate-900">
+                                                    <p className="truncate text-sm font-semibold text-flow-ink">
                                                         {exam.title}
                                                     </p>
                                                     <div className="mt-0.5 flex items-center gap-1.5">
                                                         {subject && (
-                                                            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                                                            <span className="inline-flex items-center rounded-full bg-flow-bg px-2 py-0.5 text-[11px] font-semibold text-flow-muted">
                                                                 {subject}
                                                             </span>
                                                         )}
-                                                        <span className="truncate text-xs text-slate-500">
+                                                        <span className="truncate text-xs text-flow-muted">
                                                             {formatDateTime(exam.scheduleStart)}
                                                         </span>
                                                     </div>
@@ -301,7 +316,7 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                                     })
                                 ) : (
                                     <div className="px-4 py-6 text-center">
-                                        <p className="text-xs font-semibold text-slate-500">No upcoming exams</p>
+                                        <p className="text-xs font-semibold text-flow-muted">No upcoming exams</p>
                                         <Link to="/exams">
                                             <Button variant="outline" size="sm" className="mt-2">
                                                 Browse exams
@@ -313,8 +328,8 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                         </Card>
                     </div>
 
-                    {/* Upcoming conferences */}
-                    <div>
+                    {/* Upcoming conferences (desktop only) */}
+                    <div className="hidden lg:block">
                         <SectionLabel
                             action={
                                 <Link
@@ -327,23 +342,23 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                         >
                             Upcoming conferences
                         </SectionLabel>
-                        <Card>
-                            <CardContent className="divide-y divide-slate-200 p-0">
+                        <Card className="rounded-[20px] border-flow-border bg-white shadow-none">
+                            <CardContent className="divide-y divide-flow-border p-0">
                                 {upcomingSessions.length > 0 ? (
                                     upcomingSessions.slice(0, 3).map((session) => (
                                         <Link
                                             to="/conferences"
                                             key={session.id}
-                                            className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
+                                            className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[#FBF7F1]"
                                         >
-                                            <div className="shrink-0 rounded-lg bg-primary/5 p-2 text-primary">
+                                            <div className="shrink-0 rounded-[10px] bg-primary/5 p-2 text-primary">
                                                 <Video className="h-3.5 w-3.5" />
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <p className="truncate text-sm font-semibold text-slate-900">
+                                                <p className="truncate text-sm font-semibold text-flow-ink">
                                                     {session.title}
                                                 </p>
-                                                <p className="truncate text-xs text-slate-500">
+                                                <p className="truncate text-xs text-flow-muted">
                                                     {formatDateRange(session.startAt, session.endAt)}
                                                 </p>
                                             </div>
@@ -355,7 +370,7 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                                         </Link>
                                     ))
                                 ) : (
-                                    <div className="px-4 py-8 text-center text-xs font-medium text-slate-500">
+                                    <div className="px-4 py-8 text-center text-xs font-medium text-flow-muted">
                                         No upcoming conferences.
                                     </div>
                                 )}
@@ -363,15 +378,32 @@ const RevieweeDashboard: React.FC<RevieweeDashboardProps> = ({ stats }) => {
                         </Card>
                     </div>
 
+                    <Achievements />
                 </div>
             </div>
 
-            <Achievements />
+            {/* Recent attempts — full-width band so rows use the whole canvas */}
+            <RecentAttempts attempts={recentAttempts} maxVisible={3} />
+
+            <StreakSheet
+                open={streakSheetOpen}
+                onOpenChange={setStreakSheetOpen}
+                onStartStreak={() => {
+                    setStreakSheetOpen(false);
+                    setStreakModalOpen(true);
+                }}
+            />
 
             <StartStreakModal
                 open={streakModalOpen}
                 onOpenChange={setStreakModalOpen}
                 onSelect={handleStreakChoice}
+                title={streakEnded ? 'Start again' : undefined}
+                description={
+                    streakEnded
+                        ? `Your best is still ${longestStreak} ${longestStreak === 1 ? 'day' : 'days'}. Pick one small action — it all counts.`
+                        : undefined
+                }
             />
         </div>
     );

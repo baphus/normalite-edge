@@ -306,7 +306,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
             {/* Header */}
             <header data-guide="material-header" className="flex flex-col gap-1.5">
                 <BackToStudyHub />
-                <h1 className="font-serif text-[22px] font-semibold leading-[1.1] tracking-[-0.02em] text-flow-ink">
+                <h1 className="text-[22px] font-semibold leading-[1.1] tracking-[-0.02em] text-flow-ink">
                     {deck.title || 'Untitled material'}
                 </h1>
                 <p className="text-xs text-flow-muted">
@@ -408,7 +408,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
                                                 className="max-h-[150px] w-auto max-w-full rounded-lg border border-flow-border bg-white object-contain p-1 sm:max-h-[200px]"
                                             />
                                         ) : null}
-                                        <span className="max-w-3xl font-serif text-[22px] font-semibold leading-snug text-flow-ink sm:text-[28px] lg:text-[32px]">
+                                        <span className="max-w-3xl text-[22px] font-semibold leading-snug text-flow-ink sm:text-[28px] lg:text-[32px]">
                                             {previewQuestion.questionText ||
                                                 'No question text available.'}
                                         </span>
@@ -432,7 +432,7 @@ const RevieweeMaterialViewPage: React.FC = () => {
                                         </span>
                                     </span>
                                     <span className="flex flex-1 flex-col items-center justify-center gap-4 py-5 text-center">
-                                        <span className="max-w-3xl font-serif text-[22px] font-semibold leading-snug text-flow-ink sm:text-[28px] lg:text-[32px]">
+                                        <span className="max-w-3xl text-[22px] font-semibold leading-snug text-flow-ink sm:text-[28px] lg:text-[32px]">
                                             {previewAnswer.label}. {previewAnswer.value}
                                         </span>
                                         {previewQuestion.rationalization ? (

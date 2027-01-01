@@ -20,6 +20,16 @@
     --background-light: #f8f5f5;
     --background-dark: #230f0f;
 
+    /* Streak — Ember & Frost. Warm ember for activity, frost reserved for Snow Days. */
+    --streak-ember: #e8733a;
+    --streak-ember-deep: #b4461b;
+    --streak-ember-soft: #fff0e5;
+    --streak-gold: #f2b744;
+    --streak-frost: #8fc9e8;
+    --streak-frost-deep: #2f6a8a;
+    --streak-frost-soft: #eaf6fc;
+    --streak-ink: #3b1a12;
+
     --radius: 0.5rem;
   }
 }
@@ -409,6 +419,61 @@ body {
   animation: float-breathe 3s ease-in-out infinite;
 }
 
+/* ── Streak: Ember & Frost motion ───────────────────────────────────────── */
+
+@keyframes streak-flame-breathe {
+  0%, 100% { transform: scale(1) rotate(-1deg); }
+  50% { transform: scale(1.06) rotate(1deg); }
+}
+
+@keyframes streak-ember-rise {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.6); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--drift, 8px), -86px, 0) scale(1.05); }
+}
+
+@keyframes streak-frost-fall {
+  0% { opacity: 0; transform: translate3d(0, -18px, 0) rotate(0deg); }
+  20% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate3d(var(--drift, -10px), 74px, 0) rotate(160deg); }
+}
+
+@keyframes streak-numeral-in {
+  0% { opacity: 0; transform: translateY(10px) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes streak-daily-in {
+  0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+  14% { opacity: 1; transform: translateY(0) scale(1); }
+  82% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+@keyframes streak-card-in {
+  0% { opacity: 0; transform: translateY(12px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.streak-flame-breathe {
+  animation: streak-flame-breathe 2.8s ease-in-out infinite;
+}
+
+.streak-particle {
+  animation-duration: var(--dur, 2.8s);
+  animation-delay: var(--delay, 0s);
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-out;
+}
+
+.streak-particle--ember {
+  animation-name: streak-ember-rise;
+}
+
+.streak-particle--frost {
+  animation-name: streak-frost-fall;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -449,6 +514,14 @@ body {
   --color-flow-muted: #7a675f;
   --color-flow-gold-soft: #fbebc8;
   --color-flow-track: #efe5da;
+  --color-streak-ember: var(--streak-ember);
+  --color-streak-ember-deep: var(--streak-ember-deep);
+  --color-streak-ember-soft: var(--streak-ember-soft);
+  --color-streak-gold: var(--streak-gold);
+  --color-streak-frost: var(--streak-frost);
+  --color-streak-frost-deep: var(--streak-frost-deep);
+  --color-streak-frost-soft: var(--streak-frost-soft);
+  --color-streak-ink: var(--streak-ink);
   --font-display: 'Lexend', sans-serif;
   --font-lexend: 'Lexend', sans-serif;
   --font-serif: 'Fraunces', 'Georgia', serif;

@@ -3,6 +3,7 @@ import { env } from './config/env';
 import prisma from './config/db';
 import { logger } from './utils/logger';
 import { startKeepAlive } from './utils/keepAlive';
+import { startStreakScheduler } from './services/streakScheduler.service';
 
 function getHostname(urlValue: string): string {
     try {
@@ -63,6 +64,8 @@ async function main() {
             if (env.NODE_ENV === 'production') {
                 startKeepAlive();
             }
+
+            startStreakScheduler();
         });
 
         server.on('error', (error: NodeJS.ErrnoException) => {

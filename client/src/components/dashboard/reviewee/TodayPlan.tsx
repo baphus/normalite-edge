@@ -125,7 +125,7 @@ export const TodayPlan: React.FC<TodayPlanProps> = ({
     return (
         <section aria-label="Today’s plan" className="relative">
             {/* Discbound notebook page: semi-circle punch holes bite into the left edge. */}
-            <div className="flow-hero relative overflow-hidden rounded-[24px] pb-1 pl-[30px] pr-3.5 pt-3 text-white">
+            <div className="flow-hero relative overflow-hidden rounded-[20px] pb-1 pl-[30px] pr-3.5 pt-3 text-white">
                 <div className="pointer-events-none absolute inset-y-0 left-0 w-[18px]">
                     {rings.map((ring) => (
                         <span
@@ -137,7 +137,7 @@ export const TodayPlan: React.FC<TodayPlanProps> = ({
                     ))}
                 </div>
                 <div className="flex items-start justify-between gap-2">
-                    <h2 className="mb-1 font-serif text-[18px] font-semibold leading-[1.1] text-white">
+                    <h2 className="mb-1 text-[18px] font-semibold leading-[1.1] text-white">
                         {headline}
                     </h2>
                     <span className="shrink-0 rounded-full bg-white/[0.13] px-2 py-[3px] text-xs leading-tight text-white/75">

@@ -84,7 +84,7 @@ export const DailyChallenge: React.FC<DailyChallengeProps> = ({ daily, streakCou
                         <span className="sr-only">Loading today&apos;s question…</span>
                     </div>
                 ) : question ? (
-                    <p className="mb-3 mt-2 font-serif text-[17px] font-medium leading-[1.25] tracking-[-0.01em] text-flow-ink">
+                    <p className="mb-3 mt-2 text-[17px] font-medium leading-[1.25] tracking-[-0.01em] text-flow-ink">
                         {question.questionText}
                     </p>
                 ) : (
@@ -262,7 +262,7 @@ const DailyChallengeSheet: React.FC<DailyChallengeSheetProps> = ({
                                 </div>
 
                                 <DialogPrimitive.Title asChild>
-                                    <h3 className="font-serif text-[18px] font-semibold leading-[1.22] text-flow-ink">
+                                    <h3 className="text-[18px] font-semibold leading-[1.22] text-flow-ink">
                                         {question.questionText}
                                     </h3>
                                 </DialogPrimitive.Title>

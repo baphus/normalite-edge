@@ -2,6 +2,7 @@ import * as React from 'react';
 import { LayoutGrid } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 export interface QuestionStatus {
     id: string;
@@ -35,31 +36,6 @@ const QUESTION_STATUS_STYLES: Record<QuestionStatus['status'], string> = {
 };
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
-
-/**
- * Returns true when `window.matchMedia` reports the query matches.
- * Falls back to `false` (mobile behaviour) when matchMedia is unavailable,
- * e.g. in jsdom.
- */
-function useMediaQuery(query: string): boolean {
-    const subscribe = React.useCallback((onStoreChange: () => void) => {
-        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-            return () => {};
-        }
-        const mediaQueryList = window.matchMedia(query);
-        mediaQueryList.addEventListener('change', onStoreChange);
-        return () => mediaQueryList.removeEventListener('change', onStoreChange);
-    }, [query]);
-
-    const getSnapshot = React.useCallback(() => {
-        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-            return false;
-        }
-        return window.matchMedia(query).matches;
-    }, [query]);
-
-    return React.useSyncExternalStore(subscribe, getSnapshot, () => false);
-}
 
 interface SidebarPanelProps {
     scrollRef: React.RefObject<HTMLDivElement | null>;

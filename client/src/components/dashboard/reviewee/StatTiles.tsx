@@ -18,12 +18,21 @@ interface StatTilesProps {
  */
 export const StatTiles: React.FC<StatTilesProps> = ({ totalMaterials, totalExamsTaken, average }) => (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="reviewee-stat-tiles">
-        <MetricTile label="Total decks" value={String(totalMaterials)} />
-        <MetricTile label="Exams taken" value={String(totalExamsTaken)} />
+        <MetricTile
+            label="Total decks"
+            value={String(totalMaterials)}
+            className="rounded-[20px] border-flow-border"
+        />
+        <MetricTile
+            label="Exams taken"
+            value={String(totalExamsTaken)}
+            className="rounded-[20px] border-flow-border"
+        />
         <MetricTile
             label="Avg score"
             value={average !== null ? `${average}%` : null}
             hint={average !== null ? `LET passing: 75%` : undefined}
+            className="rounded-[20px] border-flow-border"
         />
     </div>
 );

@@ -14,6 +14,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        importScripts: ['push-sw.js'],
         // The production entry bundle is slightly larger than Workbox's 2 MiB default.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Report export libraries are only fetched when someone downloads a

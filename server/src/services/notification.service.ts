@@ -67,10 +67,19 @@ export class NotificationService {
         entityType?: string;
         entityId?: string;
         severity?: string;
+        dedupeKey?: string;
     }) {
-        const created = await prisma.notification.create({ data });
-        notificationRealtimeService.emitToUser(data.recipientUserId, 'notification:new', created);
-        return created;
+        try {
+            const created = await prisma.notification.create({ data });
+            notificationRealtimeService.emitToUser(data.recipientUserId, 'notification:new', created);
+            return created;
+        } catch (error) {
+            // A duplicate dedupeKey means this notification was already sent.
+            if (data.dedupeKey && (error as { code?: string }).code === 'P2002') {
+                return null;
+            }
+            throw error;
+        }
     }
 
     async createNotifications(data: {

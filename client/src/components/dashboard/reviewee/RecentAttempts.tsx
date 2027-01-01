@@ -30,11 +30,11 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
         return (
             <div>
                 <SectionLabel>Recent mock attempts</SectionLabel>
-                <Card className="rounded-[18px] border-flow-border bg-white shadow-none">
+                <Card className="rounded-[20px] border-flow-border bg-white shadow-none">
                     <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-                        <ClipboardList className="h-6 w-6 text-slate-300" />
-                        <p className="text-sm font-semibold text-slate-600">No attempts yet</p>
-                        <p className="max-w-xs text-xs text-slate-500">
+                        <ClipboardList className="h-6 w-6 text-flow-muted" />
+                        <p className="text-sm font-semibold text-flow-ink">No attempts yet</p>
+                        <p className="max-w-xs text-xs text-flow-muted">
                             Your mock exam scores will show up here once you finish your first one.
                         </p>
                         <Link to="/exams">
@@ -72,15 +72,15 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
                                 <div className="min-w-0 flex-1">
                                     <p
                                         className={`text-[24px] font-semibold leading-none tabular-nums ${
-                                            isDone ? 'text-slate-900' : 'text-slate-400'
+                                            isDone ? 'text-flow-ink' : 'text-flow-muted'
                                         }`}
                                     >
                                         {isDone ? `${pct}%` : '—'}
                                     </p>
-                                    <p className="mt-2 truncate text-sm font-semibold text-slate-900">
+                                    <p className="mt-2 truncate text-sm font-semibold text-flow-ink">
                                         {attempt.exam?.title || 'Mock Exam'}
                                     </p>
-                                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                                    <p className="mt-0.5 truncate text-xs text-flow-muted">
                                         {dateLabel} · {timeLabel}
                                     </p>
                                 </div>
@@ -92,7 +92,7 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
                             </div>
                             <div className="mt-3 flex flex-wrap items-center gap-1.5">
                                 {subject && (
-                                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                                    <span className="inline-flex items-center rounded-full bg-flow-bg px-2 py-0.5 text-[11px] font-semibold text-flow-muted">
                                         {subject}
                                     </span>
                                 )}
@@ -100,7 +100,7 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
                                     tone={isDone ? 'success' : 'pending'}
                                     label={isDone ? 'Submitted' : 'In progress'}
                                 />
-                                <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-600">
+                                <Badge variant="outline" className="border-flow-border bg-flow-bg text-flow-muted">
                                     {attempt.submissionType === 'AUTO' ? 'Auto' : 'Manual'}
                                 </Badge>
                             </div>
@@ -108,7 +108,7 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
                     );
 
                     const cardShell = (children: React.ReactNode) => (
-                        <Card className="rounded-[18px] border-flow-border bg-white p-4 shadow-none transition-colors hover:bg-[#FFFDF9]">
+                        <Card className="rounded-[20px] border-flow-border bg-white p-4 shadow-none transition-colors hover:bg-[#FBF7F1]">
                             {children}
                         </Card>
                     );
@@ -128,8 +128,8 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
             </ul>
 
             {/* Desktop (lg+): divide-y list rows, sliced to maxVisible */}
-            <Card className="hidden lg:block">
-                <ul className="divide-y divide-slate-200" aria-label="Recent mock attempts">
+            <Card className="hidden rounded-[20px] border-flow-border bg-white shadow-none lg:block">
+                <ul className="divide-y divide-flow-border" aria-label="Recent mock attempts">
                     {visibleAttempts.map((attempt) => {
                         const pct = Math.round(Number(attempt.percentage || 0));
                         const isDone = attempt.status === 'SUBMITTED';
@@ -143,18 +143,18 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
                         const rowInner = (
                             <>
                                 <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-semibold text-slate-900">
+                                    <p className="truncate text-sm font-semibold text-flow-ink">
                                         {attempt.exam?.title || 'Mock Exam'}
                                     </p>
                                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                        <span className="text-xs text-slate-500">
+                                        <span className="text-xs text-flow-muted">
                                             {attempt.exam?.timeLimitMinutes || 0} min
                                             {attempt.submittedAt
                                                 ? ` · ${formatShortDate(attempt.submittedAt)}`
                                                 : ' · in progress'}
                                         </span>
                                         {subject && (
-                                            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                                            <span className="inline-flex items-center rounded-full bg-flow-bg px-2 py-0.5 text-[11px] font-semibold text-flow-muted">
                                                 {subject}
                                             </span>
                                         )}
@@ -162,7 +162,7 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
                                             tone={isDone ? 'success' : 'pending'}
                                             label={isDone ? 'Submitted' : 'In progress'}
                                         />
-                                        <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-600">
+                                        <Badge variant="outline" className="border-flow-border bg-flow-bg text-flow-muted">
                                             {attempt.submissionType === 'AUTO' ? 'Auto' : 'Manual'}
                                         </Badge>
                                     </div>
@@ -170,16 +170,16 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
                                 <div className="flex shrink-0 items-center gap-4">
                                     {isDone ? (
                                         <div className="min-w-[88px]">
-                                            <p className="text-right text-base font-semibold leading-none tabular-nums text-slate-900">
+                                            <p className="text-right text-base font-semibold leading-none tabular-nums text-flow-ink">
                                                 {pct}%
                                             </p>
-                                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-flow-track">
                                                 <div
                                                     className="h-full rounded-full bg-primary"
                                                     style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                                                 />
                                             </div>
-                                            <p className="mt-0.5 text-right text-xs text-slate-500">{attempt.score} pts</p>
+                                            <p className="mt-0.5 text-right text-xs text-flow-muted">{attempt.score} pts</p>
                                         </div>
                                     ) : (
                                         <span className="text-xs font-semibold text-primary">Resume</span>
@@ -196,7 +196,7 @@ export const RecentAttempts: React.FC<RecentAttemptsProps> = ({ attempts, maxVis
                                 {href ? (
                                     <Link
                                         to={href}
-                                        className={`${rowClass} transition-colors hover:bg-slate-50`}
+                                        className={`${rowClass} transition-colors hover:bg-[#FBF7F1]`}
                                     >
                                         {rowInner}
                                     </Link>

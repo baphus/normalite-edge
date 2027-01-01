@@ -1,15 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import api from '@/lib/axios';
 import StreakCelebration from '@/components/StreakCelebration';
-
-interface StreakData {
-    currentStreak: number;
-    longestStreak: number;
-    activeDays: string[];
-    /** Lifetime count of completed activity days ("Pulses"). */
-    completedTotal?: number;
-    lastActiveDate: string | null;
-}
+import {
+    detectStreakMoment,
+    getUserTimeZone,
+    normalizeStreakData,
+    type StreakData,
+    type StreakHistoryDay,
+    type StreakMoment,
+    type StreakSnowDays,
+    type StreakState,
+} from '@/lib/streak';
 
 interface StreakContextValue {
     streakCount: number;
@@ -21,6 +22,17 @@ interface StreakContextValue {
     showCelebration: boolean;
     celebrationCount: number;
     dismissCelebration: () => void;
+    celebration: StreakMoment | null;
+    state: StreakState;
+    endedStreak: number | null;
+    endedOn: string | null;
+    snowDays: StreakSnowDays;
+    history: StreakHistoryDay[];
+    notificationsEnabled: boolean;
+    hasPushSubscription: boolean;
+    timezone: string | null;
+    today: string;
+    updateNotificationSettings: (enabled: boolean) => Promise<void>;
 }
 
 const StreakContext = createContext<StreakContextValue | null>(null);
@@ -32,31 +44,33 @@ export function useStreakContext(): StreakContextValue {
     return ctx;
 }
 
+/** Returns null outside a provider so shared pages can render without it (e.g. tests). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useStreakContextOptional(): StreakContextValue | null {
+    return useContext(StreakContext);
+}
+
 export const StreakProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [data, setData] = useState<StreakData | null>(null);
     const [loading, setLoading] = useState(true);
-    const [showCelebration, setShowCelebration] = useState(false);
-    const [celebrationCount, setCelebrationCount] = useState(0);
-    const prevStreakRef = useRef<number | null>(null);
+    const [celebration, setCelebration] = useState<StreakMoment | null>(null);
+    const prevDataRef = useRef<StreakData | null>(null);
     const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const mountedRef = useRef(true);
 
     const fetchStreakData = useCallback(async () => {
         const tz = new Date().getTimezoneOffset();
+        const timezone = getUserTimeZone();
         try {
-            const res = await api.get<{ data: StreakData }>('/streak', { params: { tz } });
+            const res = await api.get<{ data: Partial<StreakData> }>('/streak', {
+                params: { tz, timezone },
+            });
             if (!mountedRef.current) return;
-            const newData = res.data.data;
-            const prev = prevStreakRef.current;
-
-            // First load records the value quietly; only an increase celebrates.
-            if (prev !== null && newData.currentStreak > prev) {
-                setCelebrationCount(newData.currentStreak);
-                setShowCelebration(true);
-            }
-
-            prevStreakRef.current = newData.currentStreak;
-            setData(newData);
+            const normalized = normalizeStreakData(res.data?.data ?? {});
+            const moment = detectStreakMoment(prevDataRef.current, normalized);
+            if (moment) setCelebration(moment);
+            prevDataRef.current = normalized;
+            setData(normalized);
         } catch {
             // Silent fail -- streak is non-critical
         } finally {
@@ -98,29 +112,49 @@ export const StreakProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }, [fetchStreakData, scheduleRetry]);
 
     const dismissCelebration = useCallback(() => {
-        setShowCelebration(false);
+        setCelebration(null);
     }, []);
+
+    const updateNotificationSettings = useCallback(async (enabled: boolean) => {
+        const res = await api.patch<{ data?: { notificationsEnabled?: boolean } }>('/streak/settings', {
+            notificationsEnabled: enabled,
+        });
+        const next = res.data?.data?.notificationsEnabled ?? enabled;
+        if (prevDataRef.current) {
+            prevDataRef.current = { ...prevDataRef.current, notificationsEnabled: next };
+        }
+        setData((prev) => (prev ? { ...prev, notificationsEnabled: next } : prev));
+    }, []);
+
+    const effective = data ?? normalizeStreakData({});
 
     return (
         <StreakContext.Provider
             value={{
-                streakCount: data?.currentStreak ?? 0,
-                longestStreak: data?.longestStreak ?? 0,
-                activeDays: data?.activeDays ?? [],
-                completedTotal: data?.completedTotal ?? 0,
+                streakCount: effective.currentStreak,
+                longestStreak: effective.longestStreak,
+                activeDays: effective.activeDays,
+                completedTotal: effective.completedTotal,
                 loading,
                 refetchStreak,
-                showCelebration,
-                celebrationCount,
+                showCelebration: celebration !== null,
+                celebrationCount: celebration?.streak ?? 0,
                 dismissCelebration,
+                celebration,
+                state: effective.state,
+                endedStreak: effective.endedStreak,
+                endedOn: effective.endedOn,
+                snowDays: effective.snowDays,
+                history: effective.history,
+                notificationsEnabled: effective.notificationsEnabled,
+                hasPushSubscription: effective.hasPushSubscription,
+                timezone: effective.timezone,
+                today: effective.today,
+                updateNotificationSettings,
             }}
         >
             {children}
-            <StreakCelebration
-                trigger={showCelebration}
-                streakCount={celebrationCount}
-                onComplete={dismissCelebration}
-            />
+            <StreakCelebration moment={celebration} onDismiss={dismissCelebration} />
         </StreakContext.Provider>
     );
 };
